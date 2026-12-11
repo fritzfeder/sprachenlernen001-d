@@ -126,6 +126,7 @@ export interface AppSettings {
   rate: number;
   pitch: number;
   fontScale?: FontScale;
+  customWordUrl?: string;
 }
 
 export interface CostStats {

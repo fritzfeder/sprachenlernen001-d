@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   rate: 1.0,
   pitch: 1.0,
   fontScale: 'large',
+  customWordUrl: '',
 };
 
 export const DEFAULT_COSTS: CostStats = {

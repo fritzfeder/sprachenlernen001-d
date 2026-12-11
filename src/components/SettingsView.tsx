@@ -442,6 +442,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        <div>
+          <label
+            htmlFor="set-custom-word-url"
+            className="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1"
+          >
+            Eigene Ziel-Webapp für angetippte Wörter (optional)
+          </label>
+          <input
+            id="set-custom-word-url"
+            type="url"
+            value={settings.customWordUrl || ''}
+            onChange={(e) =>
+              onUpdateSettings({ ...settings, customWordUrl: e.target.value })
+            }
+            placeholder="https://de.pons.com/übersetzung/polnisch-deutsch/{word}"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Der Platzhalter <code className="font-mono-tabular">{'{word}'}</code> wird automatisch durch das angetippte Wort ersetzt und erscheint dann direkt im Wort-Menü.
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <button

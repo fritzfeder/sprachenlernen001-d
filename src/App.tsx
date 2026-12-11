@@ -548,6 +548,7 @@ export default function App() {
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             allVoices={allVoices}
+            onToast={showToast}
           />
         )}
 

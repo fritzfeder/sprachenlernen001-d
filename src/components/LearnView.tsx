@@ -3,15 +3,19 @@ import {
   BookOpen,
   BookmarkPlus,
   Check,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   Pause,
   Play,
   Plus,
   Search,
+  Share2,
   Sparkles,
   Square,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   LANGUAGE_META,
@@ -20,6 +24,7 @@ import {
   parseLangEntry,
 } from '../data/languages';
 import { AZURE_VOICES_BY_LANG, filterBrowserVoicesForLang } from '../services/audio';
+import { buildWordResearchLinks } from '../services/wordLinks';
 import type {
   AppSettings,
   GoogleVoiceGender,
@@ -60,6 +65,7 @@ interface LearnViewProps {
   settings: AppSettings;
   onUpdateSettings: (next: AppSettings) => void;
   allVoices: SpeechSynthesisVoice[];
+  onToast: (msg: string) => void;
 }
 
 export const LearnView: React.FC<LearnViewProps> = ({
@@ -94,6 +100,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   settings,
   onUpdateSettings,
   allVoices,
+  onToast,
 }) => {
   const [sideTab, setSideTab] = useState<'grammar' | 'conjugator'>('grammar');
   const [activeTense, setActiveTense] = useState<TenseKey>('present');
@@ -162,6 +169,30 @@ export const LearnView: React.FC<LearnViewProps> = ({
           }
         : null
     );
+  };
+
+  const handleCopyWord = async (word: string) => {
+    try {
+      await navigator.clipboard.writeText(word);
+      onToast(`„${word}“ in die Zwischenablage kopiert.`);
+    } catch {
+      onToast('Kopieren nicht möglich – bitte manuell markieren.');
+    }
+  };
+
+  const handleShareWord = async (word: string) => {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: word,
+          text: word,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    await handleCopyWord(word);
   };
 
   const verbRows = lesson.verbConjugator?.[activeTense] || [];
@@ -525,6 +556,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             key={tIdx}
                             type="button"
                             onClick={() => handleWordClick(sIdx, tok, s.plTxt)}
+                            onContextMenu={(e) => {
+                              e.preventDefault();
+                              handleWordClick(sIdx, tok, s.plTxt);
+                            }}
                             className={`inline rounded px-0.5 -mx-0.5 transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-indigo-600 text-white'
@@ -554,43 +589,51 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     </div>
                   )}
 
-                  {/* Inline Word Inspector right inside the tapped sentence */}
+                  {/* Inline Word Inspector & Context Menu right inside the tapped sentence */}
                   {selectedWord && selectedWord.sentenceIdx === sIdx && (
-                    <div className="mt-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 p-3.5 shadow-xs space-y-2.5">
+                    <div className="mt-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-display text-base font-bold text-indigo-700 dark:text-indigo-300">
+                          <span className="font-display text-lg font-bold text-indigo-700 dark:text-indigo-300">
                             {selectedWord.cleanWord}
                           </span>
                           {selectedWord.aiResult?.partOfSpeech && (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">
                               · {selectedWord.aiResult.partOfSpeech}
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => void onSpeakText(selectedWord.cleanWord, lessonLangCode)}
-                            className="inline-flex items-center gap-1 rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-3 py-1.5 text-sm font-semibold cursor-pointer"
                           >
-                            <Volume2 className="w-3.5 h-3.5" />
+                            <Volume2 className="w-4 h-4" />
                             Anhören
                           </button>
                           <button
                             type="button"
                             disabled={selectedWord.loadingAi}
                             onClick={() => void handleAiLookup()}
-                            className="inline-flex items-center gap-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-3 py-1.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
                           >
-                            <Search className="w-3.5 h-3.5" />
+                            <Search className="w-4 h-4" />
                             {selectedWord.loadingAi ? 'Lade...' : 'KI-Wörterbuch'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedWord(null)}
+                            aria-label="Wort-Menü schließen"
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
 
                       {selectedWord.localMatch && !selectedWord.aiResult && (
-                        <div className="text-sm text-slate-700 dark:text-slate-200">
+                        <div className="text-base text-slate-700 dark:text-slate-200">
                           <strong>{selectedWord.localMatch.translation}</strong>
                           {selectedWord.localMatch.note && (
                             <span className="text-slate-500 dark:text-slate-400">
@@ -602,14 +645,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       )}
 
                       {selectedWord.aiResult && (
-                        <div className="text-sm text-slate-700 dark:text-slate-200 space-y-0.5">
+                        <div className="text-base text-slate-700 dark:text-slate-200 space-y-1">
                           <div>
                             <strong>{selectedWord.aiResult.translation}</strong>{' '}
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">
                               (Grundform: {selectedWord.aiResult.baseForm})
                             </span>
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                          <div className="text-sm text-slate-600 dark:text-slate-400">
                             {selectedWord.aiResult.grammarNote}
                           </div>
                         </div>
@@ -625,7 +668,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             )
                           }
                           placeholder="Deutsche Bedeutung für Merkliste..."
-                          className="flex-1 min-w-[180px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                          className="flex-1 min-w-[180px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -639,11 +682,58 @@ export const LearnView: React.FC<LearnViewProps> = ({
                                 ''
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-sm font-semibold cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                           In Merkliste
                         </button>
+                      </div>
+
+                      {/* Web Research & Share Actions */}
+                      <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          Im Web recherchieren &amp; weitergeben
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyWord(selectedWord.cleanWord)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Kopieren
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleShareWord(selectedWord.cleanWord)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            An App / Teilen
+                          </button>
+
+                          {buildWordResearchLinks(
+                            selectedWord.cleanWord,
+                            lessonLangCode,
+                            lessonLangName,
+                            settings.customWordUrl
+                          ).map((link) => (
+                            <a
+                              key={link.id}
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                                link.isCustom
+                                  ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+                                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300'
+                              }`}
+                            >
+                              {link.label}
+                              <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                            </a>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
