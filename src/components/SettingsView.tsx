@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun, Trash2 } from 'lucide-react';
-import type { AppSettings, ConnectionState, CostStats } from '../types';
+import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Type } from 'lucide-react';
+import { AZURE_VOICES_BY_LANG } from '../services/audio';
+import type {
+  AppSettings,
+  ConnectionState,
+  CostStats,
+  FontScale,
+  GoogleVoiceGender,
+} from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -8,6 +15,7 @@ interface SettingsViewProps {
   onUpdateSettings: (next: AppSettings) => void;
   onClearKeys: () => void;
   voices: SpeechSynthesisVoice[];
+  activeLangCode: string;
   liveModels: string[];
   onFetchModels: () => Promise<void>;
   isFetchingModels: boolean;
@@ -30,6 +38,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onClearKeys,
   voices,
+  activeLangCode,
   liveModels,
   onFetchModels,
   isFetchingModels,
@@ -83,25 +92,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-teal-600 dark:text-teal-400 mt-0.5 shrink-0" />
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                Geräte-Datenschutz &amp; App-Installation (PWA)
+              <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                Darstellung, Datenschutz &amp; App-Installation
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
                 Alle API-Keys, Vokabeln und Lektionen bleiben ausschließlich lokal auf diesem Gerät (im Browser- bzw. App-Speicher) und verlassen dein Gerät nur direkt an den gewählten KI-/Sprachdienst.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onToggleDarkMode}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold cursor-pointer"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               {darkMode ? 'Hellmodus' : 'Dunkelmodus'}
             </button>
           </div>
         </div>
+
+        {/* Font Size Selector */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Type className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                Schriftgröße in der App
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-400">
+                Passt Lesetexte, Schlüsselvokabeln, Grammatik-Coach und Tabellen sofort an.
+              </div>
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 p-1">
+            {(
+              [
+                ['normal', 'Normal'],
+                ['large', 'Groß (Standard)'],
+                ['xlarge', 'Sehr groß'],
+              ] as Array<[FontScale, string]>
+            ).map(([scale, label]) => {
+              const active = (settings.fontScale || 'large') === scale;
+              return (
+                <button
+                  key={scale}
+                  type="button"
+                  onClick={() => onUpdateSettings({ ...settings, fontScale: scale })}
+                  className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/60'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <PWAInstallButton variant="card" />
       </section>
 
@@ -287,24 +337,77 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Systemstimme (nach Sprache gefiltert)
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Stimme ({activeLangCode})
             </label>
-            <select
-              value={settings.voiceURI}
-              onChange={(e) => onUpdateSettings({ ...settings, voiceURI: e.target.value })}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-            >
-              {voices.length === 0 ? (
-                <option value="">System-Standardstimme</option>
-              ) : (
-                voices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} ({v.lang})
+            {settings.audioProvider === 'azure' ? (
+              <select
+                value={
+                  settings.azureVoices?.[activeLangCode] ||
+                  AZURE_VOICES_BY_LANG[activeLangCode]?.at(0)?.id ||
+                  ''
+                }
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    azureVoices: {
+                      ...settings.azureVoices,
+                      [activeLangCode]: e.target.value,
+                    },
+                  })
+                }
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              >
+                {(AZURE_VOICES_BY_LANG[activeLangCode] || []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
                   </option>
-                ))
-              )}
-            </select>
+                ))}
+              </select>
+            ) : settings.audioProvider === 'google' ? (
+              <select
+                value={settings.gcGender || 'NEUTRAL'}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    gcGender: e.target.value as GoogleVoiceGender,
+                  })
+                }
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              >
+                <option value="NEUTRAL">Standard (Neutral)</option>
+                <option value="FEMALE">Weiblich</option>
+                <option value="MALE">Männlich</option>
+              </select>
+            ) : (
+              <select
+                value={settings.browserVoices?.[activeLangCode] ?? settings.voiceURI}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    voiceURI: e.target.value,
+                    browserVoices: {
+                      ...settings.browserVoices,
+                      [activeLangCode]: e.target.value,
+                    },
+                  })
+                }
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              >
+                {voices.length === 0 ? (
+                  <option value="">System-Standardstimme</option>
+                ) : (
+                  <>
+                    <option value="">Automatisch (System-Standard)</option>
+                    {voices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </>
+                )}
+              </select>
+            )}
           </div>
         </div>
 

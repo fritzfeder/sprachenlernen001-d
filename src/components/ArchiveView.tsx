@@ -106,10 +106,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4 flex flex-wrap items-center justify-between gap-3"
               >
                 <div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="text-base font-bold text-slate-900 dark:text-white">
                     {item.lesson.title || item.lesson.topic}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <div className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
                     {langName} · Niveau {item.lesson.level} · {item.lesson.mode} · {dt}
                   </div>
                 </div>

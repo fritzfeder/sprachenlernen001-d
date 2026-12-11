@@ -1,15 +1,60 @@
 import type { AppSettings } from '../types';
 
-const AZURE_VOICE_MAP: Record<string, string> = {
-  'pl-PL': 'pl-PL-ZofiaNeural',
-  'en-GB': 'en-GB-SoniaNeural',
-  'en-US': 'en-US-JennyNeural',
-  'sw-TZ': 'sw-TZ-RehemaNeural',
-  'it-IT': 'it-IT-ElsaNeural',
-  'ro-RO': 'ro-RO-AlinaNeural',
-  'es-ES': 'es-ES-ElviraNeural',
-  'fr-FR': 'fr-FR-DeniseNeural',
+export interface VoiceOption {
+  id: string;
+  label: string;
+}
+
+export const AZURE_VOICES_BY_LANG: Record<string, VoiceOption[]> = {
+  'pl-PL': [
+    { id: 'pl-PL-ZofiaNeural', label: 'Zofia (Neural · weiblich)' },
+    { id: 'pl-PL-MarekNeural', label: 'Marek (Neural · männlich)' },
+    { id: 'pl-PL-AgnieszkaNeural', label: 'Agnieszka (Neural · weiblich)' },
+  ],
+  'en-GB': [
+    { id: 'en-GB-SoniaNeural', label: 'Sonia (Neural · weiblich)' },
+    { id: 'en-GB-RyanNeural', label: 'Ryan (Neural · männlich)' },
+    { id: 'en-GB-LibbyNeural', label: 'Libby (Neural · weiblich)' },
+  ],
+  'en-US': [
+    { id: 'en-US-JennyNeural', label: 'Jenny (Neural · weiblich)' },
+    { id: 'en-US-GuyNeural', label: 'Guy (Neural · männlich)' },
+    { id: 'en-US-AriaNeural', label: 'Aria (Neural · weiblich)' },
+  ],
+  'sw-TZ': [
+    { id: 'sw-TZ-RehemaNeural', label: 'Rehema (Neural · weiblich)' },
+    { id: 'sw-TZ-DaudiNeural', label: 'Daudi (Neural · männlich)' },
+  ],
+  'it-IT': [
+    { id: 'it-IT-ElsaNeural', label: 'Elsa (Neural · weiblich)' },
+    { id: 'it-IT-DiegoNeural', label: 'Diego (Neural · männlich)' },
+    { id: 'it-IT-IsabellaNeural', label: 'Isabella (Neural · weiblich)' },
+  ],
+  'ro-RO': [
+    { id: 'ro-RO-AlinaNeural', label: 'Alina (Neural · weiblich)' },
+    { id: 'ro-RO-EmilNeural', label: 'Emil (Neural · männlich)' },
+  ],
+  'es-ES': [
+    { id: 'es-ES-ElviraNeural', label: 'Elvira (Neural · weiblich)' },
+    { id: 'es-ES-AlvaroNeural', label: 'Alvaro (Neural · männlich)' },
+  ],
+  'fr-FR': [
+    { id: 'fr-FR-DeniseNeural', label: 'Denise (Neural · weiblich)' },
+    { id: 'fr-FR-HenriNeural', label: 'Henri (Neural · männlich)' },
+  ],
 };
+
+export function filterBrowserVoicesForLang(
+  allVoices: SpeechSynthesisVoice[],
+  langCode: string
+): SpeechSynthesisVoice[] {
+  const normCode = langCode.replace('_', '-').toLowerCase();
+  const prefix = normCode.split('-').at(0) || '';
+  return allVoices.filter((v) => {
+    const vLang = (v.lang || '').replace('_', '-').toLowerCase();
+    return vLang.startsWith(normCode) || (prefix && vLang.startsWith(prefix));
+  });
+}
 
 function escapeXml(text: string): string {
   return text
@@ -110,11 +155,14 @@ class HybridAudioEngine {
       utter.pitch = settings.pitch || 1.0;
 
       const voices = window.speechSynthesis.getVoices();
-      const prefix = langCode.split('-').at(0)?.toLowerCase() || '';
+      const matchingVoices = filterBrowserVoicesForLang(voices, langCode);
+      const preferredUri = settings.browserVoices?.[langCode] || settings.voiceURI;
+      const normCode = langCode.replace('_', '-').toLowerCase();
       const chosen =
-        voices.find((v) => v.voiceURI === settings.voiceURI) ||
-        voices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+        matchingVoices.find((v) => v.voiceURI === preferredUri) ||
+        voices.find((v) => v.voiceURI === settings.voiceURI && (v.lang || '').replace('_', '-').toLowerCase().startsWith(normCode.split('-').at(0) || '')) ||
+        matchingVoices.find((v) => v.lang.replace('_', '-').toLowerCase() === normCode) ||
+        matchingVoices.at(0);
       if (chosen) utter.voice = chosen;
 
       utter.onend = () => resolve();
@@ -137,7 +185,8 @@ class HybridAudioEngine {
   }
 
   private async playGoogleCloud(text: string, langCode: string, settings: AppSettings) {
-    const key = `gc|${langCode}|${text}`;
+    const gender = settings.gcGender || 'NEUTRAL';
+    const key = `gc|${langCode}|${gender}|${text}`;
     const cached = this.cache.get(key);
     if (cached) {
       await this.playBlobUrl(cached, settings.rate);
@@ -153,7 +202,7 @@ class HybridAudioEngine {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         input: { text },
-        voice: { languageCode: gcLang, ssmlGender: 'NEUTRAL' },
+        voice: { languageCode: gcLang, ssmlGender: gender },
         audioConfig: { audioEncoding: 'MP3', speakingRate: settings.rate || 1.0 },
       }),
     });
@@ -170,7 +219,9 @@ class HybridAudioEngine {
   }
 
   private async playAzure(text: string, langCode: string, settings: AppSettings) {
-    const key = `az|${langCode}|${text}`;
+    const defaultVoice = AZURE_VOICES_BY_LANG[langCode]?.at(0)?.id || 'en-GB-SoniaNeural';
+    const voiceName = settings.azureVoices?.[langCode] || defaultVoice;
+    const key = `az|${langCode}|${voiceName}|${text}`;
     const cached = this.cache.get(key);
     if (cached) {
       await this.playBlobUrl(cached, settings.rate);
@@ -178,7 +229,6 @@ class HybridAudioEngine {
     }
 
     const region = (settings.azureRegion || 'germanywestcentral').trim().toLowerCase();
-    const voiceName = AZURE_VOICE_MAP[langCode] || 'en-GB-SoniaNeural';
     const ssml = `<speak version="1.0" xml:lang="${langCode}"><voice name="${voiceName}">${escapeXml(
       text
     )}</voice></speak>`;

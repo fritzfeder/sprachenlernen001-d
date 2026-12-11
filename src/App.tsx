@@ -16,7 +16,7 @@ import { PolishLabView } from './components/PolishLabView';
 import { PracticeView } from './components/PracticeView';
 import { SettingsView } from './components/SettingsView';
 import { DEMO_LESSON, parseLangEntry } from './data/languages';
-import { audioEngine } from './services/audio';
+import { audioEngine, filterBrowserVoicesForLang } from './services/audio';
 import {
   conjugateVerbWithGemini,
   fetchAvailableGeminiModels,
@@ -41,6 +41,7 @@ import type {
   ArchiveEntry,
   ConnectionState,
   CostStats,
+  FontScale,
   Lesson,
   Sm2Rating,
   VocabCard,
@@ -79,7 +80,7 @@ export default function App() {
   // Audio UI states
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [allVoices, setAllVoices] = useState<SpeechSynthesisVoice[]>([]);
 
   // Models & Connections
   const [liveModels, setLiveModels] = useState<string[]>([]);
@@ -125,19 +126,16 @@ export default function App() {
     saveJson(STORAGE_KEYS.theme, darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  // Filter browser voices by active language
+  // Sync Font Scale on <html>
+  useEffect(() => {
+    document.documentElement.dataset.fontScale = settings.fontScale || 'large';
+  }, [settings.fontScale]);
+
+  // Load all browser voices
   const refreshVoices = useCallback(() => {
     if (!('speechSynthesis' in window)) return;
-    const all = window.speechSynthesis.getVoices();
-    const { code } = parseLangEntry(langEntry);
-    const prefix = code.split('-').at(0)?.toLowerCase() || '';
-    const filtered = all.filter(
-      (v) =>
-        v.lang.toLowerCase().startsWith(code.toLowerCase()) ||
-        v.lang.toLowerCase().startsWith(prefix)
-    );
-    setVoices(filtered);
-  }, [langEntry]);
+    setAllVoices(window.speechSynthesis.getVoices());
+  }, []);
 
   useEffect(() => {
     refreshVoices();
@@ -149,6 +147,7 @@ export default function App() {
   }, [refreshVoices]);
 
   const { code: activeLangCode } = parseLangEntry(langEntry);
+  const voices = filterBrowserVoicesForLang(allVoices, activeLangCode);
   const isPolish = activeLangCode === 'pl-PL';
 
   // Auto-switch away from Polish Lab if language is changed away from Polish
@@ -391,7 +390,7 @@ export default function App() {
             PolyGlot Studio
           </button>
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Hauptnavigation">
+          <nav className="hidden md:flex items-center gap-4 lg:gap-6" aria-label="Hauptnavigation">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -423,7 +422,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Workspace Bar (Mobile Nav + PWA Install + Quick Theme) */}
+      {/* Workspace Bar (Mobile Nav + PWA Install + Quick Font Scale + Quick Theme) */}
       <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/50">
         <div className="max-w-6xl mx-auto px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex md:hidden items-center gap-1.5 overflow-x-auto">
@@ -456,7 +455,39 @@ export default function App() {
             <span>{vocab.length} Vokabeln</span>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div
+              role="group"
+              aria-label="Schriftgröße"
+              className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5"
+            >
+              {(
+                [
+                  ['normal', 'A', 'Schriftgröße Normal'],
+                  ['large', 'A+', 'Schriftgröße Groß'],
+                  ['xlarge', 'A++', 'Schriftgröße Sehr groß'],
+                ] as Array<[FontScale, string, string]>
+              ).map(([scale, label, title]) => {
+                const active = (settings.fontScale || 'large') === scale;
+                return (
+                  <button
+                    key={scale}
+                    type="button"
+                    title={title}
+                    aria-label={title}
+                    aria-pressed={active}
+                    onClick={() => handleUpdateSettings({ ...settings, fontScale: scale })}
+                    className={`rounded-md px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
             <PWAInstallButton variant="compact" />
             <button
               type="button"
@@ -514,6 +545,9 @@ export default function App() {
             onConjugateCustomVerb={handleConjugateCustomVerb}
             isConjugating={isConjugating}
             onLookupWord={handleLookupWord}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            allVoices={allVoices}
           />
         )}
 
@@ -569,6 +603,7 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             onClearKeys={handleClearKeys}
             voices={voices}
+            activeLangCode={activeLangCode}
             liveModels={liveModels}
             onFetchModels={async () => {
               if (!settings.geminiKey.trim()) {

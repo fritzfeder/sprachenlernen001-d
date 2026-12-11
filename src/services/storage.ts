@@ -24,8 +24,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   model: 'auto',
   audioProvider: 'browser',
   voiceURI: '',
+  browserVoices: {},
+  azureVoices: {},
+  gcGender: 'NEUTRAL',
   rate: 1.0,
   pitch: 1.0,
+  fontScale: 'large',
 };
 
 export const DEFAULT_COSTS: CostStats = {
@@ -56,7 +60,14 @@ export function saveJson<T>(key: string, value: T): void {
 
 export function loadSettings(): AppSettings {
   const saved = loadJson<Partial<AppSettings>>(STORAGE_KEYS.settings, {});
-  const merged: AppSettings = { ...DEFAULT_SETTINGS, ...saved };
+  const merged: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...saved,
+    browserVoices: saved.browserVoices || {},
+    azureVoices: saved.azureVoices || {},
+    gcGender: saved.gcGender || 'NEUTRAL',
+    fontScale: saved.fontScale || 'large',
+  };
   if (
     !saved.azureRegionMigrated &&
     (!saved.azureRegion ||

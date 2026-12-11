@@ -1,4 +1,6 @@
 export type AudioProvider = 'browser' | 'google' | 'azure';
+export type FontScale = 'normal' | 'large' | 'xlarge';
+export type GoogleVoiceGender = 'NEUTRAL' | 'FEMALE' | 'MALE';
 export type AppTab = 'learn' | 'practice' | 'polish' | 'archive' | 'settings';
 export type PracticeSubTab = 'flashcards' | 'cloze' | 'numbers';
 export type TenseKey = 'present' | 'past' | 'future';
@@ -118,8 +120,12 @@ export interface AppSettings {
   model: string;
   audioProvider: AudioProvider;
   voiceURI: string;
+  browserVoices?: Record<string, string>;
+  azureVoices?: Record<string, string>;
+  gcGender?: GoogleVoiceGender;
   rate: number;
   pitch: number;
+  fontScale?: FontScale;
 }
 
 export interface CostStats {

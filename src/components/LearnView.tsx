@@ -19,7 +19,14 @@ import {
   SUPPORTED_LANGUAGES,
   parseLangEntry,
 } from '../data/languages';
-import type { Lesson, TenseKey, WordLookupResult } from '../types';
+import { AZURE_VOICES_BY_LANG, filterBrowserVoicesForLang } from '../services/audio';
+import type {
+  AppSettings,
+  GoogleVoiceGender,
+  Lesson,
+  TenseKey,
+  WordLookupResult,
+} from '../types';
 
 interface LearnViewProps {
   langEntry: string;
@@ -50,6 +57,9 @@ interface LearnViewProps {
   onConjugateCustomVerb: (verb: string) => Promise<void>;
   isConjugating: boolean;
   onLookupWord: (word: string, sentence: string) => Promise<WordLookupResult | null>;
+  settings: AppSettings;
+  onUpdateSettings: (next: AppSettings) => void;
+  allVoices: SpeechSynthesisVoice[];
 }
 
 export const LearnView: React.FC<LearnViewProps> = ({
@@ -81,6 +91,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onConjugateCustomVerb,
   isConjugating,
   onLookupWord,
+  settings,
+  onUpdateSettings,
+  allVoices,
 }) => {
   const [sideTab, setSideTab] = useState<'grammar' | 'conjugator'>('grammar');
   const [activeTense, setActiveTense] = useState<TenseKey>('present');
@@ -107,6 +120,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const lessonTheme = LANGUAGE_META[lessonLangCode] || LANGUAGE_META['pl-PL'];
 
   const allLessonVocab = (lesson.sentences || []).flatMap((s) => s.vocab || []);
+  const lessonBrowserVoices = filterBrowserVoicesForLang(allVoices, lessonLangCode);
+  const activeBrowserVoiceUri =
+    settings.browserVoices?.[lessonLangCode] ?? settings.voiceURI ?? '';
+  const azureVoiceOptions = AZURE_VOICES_BY_LANG[lessonLangCode] || [];
+  const activeAzureVoice =
+    settings.azureVoices?.[lessonLangCode] || azureVoiceOptions.at(0)?.id || '';
+  const hasCloudTts = Boolean(settings.gcTtsKey.trim() || settings.azureTtsKey.trim());
 
   const handleWordClick = (sentenceIdx: number, rawToken: string, sentenceText: string) => {
     const clean = rawToken.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -163,14 +183,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 {selectedLangName} Studio
               </h1>
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               Wähle Sprache, Niveau und Thema oder tippe im Text direkt auf einzelne Wörter.
             </p>
           </div>
           <button
             type="button"
             onClick={onLoadDemo}
-            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
           >
             Demo-Lektion laden (0 Tokens)
           </button>
@@ -180,7 +200,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div>
             <label
               htmlFor="learn-lang"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
             >
               Zielsprache
             </label>
@@ -204,7 +224,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div>
             <label
               htmlFor="learn-level"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
             >
               Sprachniveau
             </label>
@@ -225,7 +245,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div>
             <label
               htmlFor="learn-mode"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
             >
               Textformat
             </label>
@@ -243,7 +263,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div>
             <label
               htmlFor="learn-length"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
             >
               Satzanzahl
             </label>
@@ -266,7 +286,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             value={topic}
             onChange={(e) => onChangeTopic(e.target.value)}
             placeholder="Eigenes Thema eingeben, z. B. Kaffee in Krakau bestellen..."
-            className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-2 focus:outline-indigo-600"
+            className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-base text-slate-900 dark:text-slate-100 focus:outline-2 focus:outline-indigo-600"
           />
           <button
             type="button"
@@ -287,7 +307,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 key={chip}
                 type="button"
                 onClick={() => onChangeTopic(chip)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-indigo-600 text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:text-indigo-700 dark:hover:text-indigo-300'
@@ -320,67 +340,156 @@ export const LearnView: React.FC<LearnViewProps> = ({
         <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
+              <div className="text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
                 <span className={lessonTheme.badgeText}>{lessonLangName}</span>
                 <span aria-hidden="true">·</span>
                 <span>Niveau {lesson.level}</span>
                 <span aria-hidden="true">·</span>
                 <span>{lesson.mode}</span>
               </div>
-              <h2 className="font-display text-xl md:text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
+              <h2 className="font-display text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mt-0.5">
                 {lesson.title}
               </h2>
             </div>
             <button
               type="button"
               onClick={onSaveArchiveManual}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             >
-              <BookmarkPlus className="w-3.5 h-3.5" />
+              <BookmarkPlus className="w-4 h-4" />
               Im Archiv speichern
             </button>
           </div>
 
-          {/* Audio & Translation Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-2.5">
+          {/* Audio, Voice Switcher & Translation Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onPlayAll}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5" />
+                <Play className="w-4 h-4" />
                 Alles vorlesen
               </button>
               <button
                 type="button"
                 onClick={onPauseToggle}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <Pause className="w-3.5 h-3.5" />
+                <Pause className="w-4 h-4" />
                 {isPaused ? 'Weiter' : 'Pause'}
               </button>
               <button
                 type="button"
                 onClick={onStopAudio}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <Square className="w-3.5 h-3.5" />
+                <Square className="w-4 h-4" />
                 Stopp
               </button>
+
+              {/* Quick Voice Switcher right next to Alles vorlesen */}
+              <div className="flex flex-wrap items-center gap-1.5 pl-0.5">
+                {hasCloudTts && (
+                  <select
+                    aria-label="Audio-Engine wählen"
+                    value={settings.audioProvider}
+                    onChange={(e) =>
+                      onUpdateSettings({
+                        ...settings,
+                        audioProvider: e.target.value as AppSettings['audioProvider'],
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                  >
+                    <option value="browser">Browser</option>
+                    {settings.gcTtsKey.trim() && <option value="google">Google TTS</option>}
+                    {settings.azureTtsKey.trim() && <option value="azure">Azure TTS</option>}
+                  </select>
+                )}
+
+                {settings.audioProvider === 'azure' && settings.azureTtsKey.trim() ? (
+                  <select
+                    aria-label="Azure-Stimme wechseln"
+                    value={activeAzureVoice}
+                    onChange={(e) =>
+                      onUpdateSettings({
+                        ...settings,
+                        azureVoices: {
+                          ...settings.azureVoices,
+                          [lessonLangCode]: e.target.value,
+                        },
+                      })
+                    }
+                    className="max-w-[230px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                  >
+                    {azureVoiceOptions.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        Stimme: {v.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : settings.audioProvider === 'google' && settings.gcTtsKey.trim() ? (
+                  <select
+                    aria-label="Google-Stimme wechseln"
+                    value={settings.gcGender || 'NEUTRAL'}
+                    onChange={(e) =>
+                      onUpdateSettings({
+                        ...settings,
+                        gcGender: e.target.value as GoogleVoiceGender,
+                      })
+                    }
+                    className="max-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                  >
+                    <option value="NEUTRAL">Stimme: Standard</option>
+                    <option value="FEMALE">Stimme: Weiblich</option>
+                    <option value="MALE">Stimme: Männlich</option>
+                  </select>
+                ) : (
+                  <select
+                    aria-label="Vorlesestimme wechseln"
+                    value={activeBrowserVoiceUri}
+                    onChange={(e) =>
+                      onUpdateSettings({
+                        ...settings,
+                        voiceURI: e.target.value,
+                        browserVoices: {
+                          ...settings.browserVoices,
+                          [lessonLangCode]: e.target.value,
+                        },
+                      })
+                    }
+                    className="max-w-[240px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                  >
+                    {lessonBrowserVoices.length === 0 ? (
+                      <option value="">Stimme: System-Standard</option>
+                    ) : (
+                      <>
+                        <option value="">Stimme: Automatisch</option>
+                        {lessonBrowserVoices.map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {v.name} ({v.lang})
+                          </option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                )}
+              </div>
             </div>
 
             <button
               type="button"
               onClick={onToggleTranslation}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              {showTranslation ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {showTranslation ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               {showTranslation ? 'Deutsch ausblenden' : 'Deutsch einblenden'}
             </button>
           </div>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Tipp: Tippe auf ein <strong>einzelnes Wort</strong> zum Nachschlagen &amp; Anhören, oder auf das Lautsprecher-Symbol für den ganzen Satz.
           </p>
 
@@ -399,7 +508,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="text-base md:text-[17px] leading-relaxed font-medium text-slate-900 dark:text-slate-100">
+                    <div className="text-lg md:text-xl leading-relaxed font-medium text-slate-900 dark:text-slate-100">
                       {s.speaker && (
                         <span className="font-bold text-indigo-600 dark:text-indigo-400 mr-2">
                           {s.speaker}:
@@ -432,15 +541,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       type="button"
                       onClick={() => void onSpeakText(s.plTxt, lessonLangCode, sIdx)}
                       aria-label="Satz vorlesen"
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
+                      <Volume2 className="w-4 h-4" />
                       Satz
                     </button>
                   </div>
 
                   {showTranslation && s.deTxt && (
-                    <div className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                    <div className="mt-2 text-base leading-relaxed text-slate-600 dark:text-slate-400">
                       {s.deTxt}
                     </div>
                   )}
@@ -545,20 +654,21 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
           {/* Lesson Key Vocabulary Quick Chips */}
           {allLessonVocab.length > 0 && (
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
                 Schlüsselvokabeln dieser Lektion (Antippen übernimmt in Merkliste)
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 {allLessonVocab.map((v, idx) => (
                   <button
                     key={`${v.word}-${idx}`}
                     type="button"
                     onClick={() => onAddVocab(v.word, v.translation, lesson.langEntry, v.note)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 px-3.5 py-2 text-sm md:text-[15px] font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    <Plus className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                    {v.word} ({v.translation})
+                    <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span className="font-semibold text-slate-900 dark:text-white">{v.word}</span>
+                    <span className="text-slate-600 dark:text-slate-300">({v.translation})</span>
                   </button>
                 ))}
               </div>
@@ -572,7 +682,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <button
               type="button"
               onClick={() => setSideTab('grammar')}
-              className={`rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`rounded-lg py-2 px-3 text-sm font-semibold transition-colors cursor-pointer ${
                 sideTab === 'grammar'
                   ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -583,7 +693,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <button
               type="button"
               onClick={() => setSideTab('conjugator')}
-              className={`rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`rounded-lg py-2 px-3 text-sm font-semibold transition-colors cursor-pointer ${
                 sideTab === 'conjugator'
                   ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -594,24 +704,24 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
 
           {sideTab === 'grammar' ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                   {lesson.grammarCoach.topic}
                 </h3>
-                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="mt-2 text-base text-slate-700 dark:text-slate-200 leading-relaxed">
                   {lesson.grammarCoach.explanation}
                 </p>
               </div>
 
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
                     <tr>
-                      <th className="py-2.5 px-3 font-semibold">Struktur</th>
-                      <th className="py-2.5 px-3 font-semibold">Funktion</th>
-                      <th className="py-2.5 px-3 font-semibold">Beispiel</th>
+                      <th className="py-3 px-3.5 font-semibold">Struktur</th>
+                      <th className="py-3 px-3.5 font-semibold">Funktion</th>
+                      <th className="py-3 px-3.5 font-semibold">Beispiel</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -621,11 +731,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         onClick={() => void onSpeakText(r.example, lessonLangCode)}
                         className="hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 cursor-pointer"
                       >
-                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-3.5 font-semibold text-slate-900 dark:text-slate-100">
                           {r.form}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{r.usage}</td>
-                        <td className="py-2.5 px-3 text-teal-700 dark:text-teal-300 font-medium">
+                        <td className="py-3 px-3.5 text-slate-600 dark:text-slate-300">{r.usage}</td>
+                        <td className="py-3 px-3.5 text-teal-700 dark:text-teal-300 font-medium">
                           {r.example}
                         </td>
                       </tr>
@@ -634,19 +744,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 </table>
               </div>
 
-              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5">
-                <div className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1.5">
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-4">
+                <div className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-2">
                   Typische Stolperfallen
                 </div>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-amber-900 dark:text-amber-200">
+                <ul className="list-disc pl-5 space-y-1.5 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
                   {(lesson.grammarCoach.pitfalls || []).map((p, i) => (
                     <li key={i}>{p}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2.5">
+                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   Hörbare Beispielsätze
                 </div>
                 {(lesson.grammarCoach.examples || []).map((ex, i) => (
@@ -654,29 +764,29 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     key={i}
                     type="button"
                     onClick={() => void onSpeakText(ex.target, lessonLangCode)}
-                    className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 hover:border-teal-400 p-3 text-left transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 hover:border-teal-400 p-3.5 text-left transition-colors cursor-pointer"
                   >
-                    <div className="text-xs">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    <div>
+                      <div className="text-base font-semibold text-slate-900 dark:text-slate-100">
                         {ex.target}
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 mt-0.5">{ex.de}</div>
+                      <div className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">{ex.de}</div>
                     </div>
                     <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                   </button>
                 ))}
               </div>
 
-              <div className="space-y-2.5">
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="space-y-3">
+                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   2 Umformungs-Drills
                 </div>
                 {(lesson.grammarCoach.drills || []).slice(0, 2).map((drill, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 space-y-2"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3.5 space-y-2.5"
                   >
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
                       Drill {idx + 1}: {drill.prompt}
                     </div>
                     <div className="flex gap-2">
@@ -687,7 +797,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                           setDrillInputs((prev) => ({ ...prev, [idx]: e.target.value }))
                         }
                         placeholder="Antwort..."
-                        className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                        className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
                       />
                       <button
                         type="button"
@@ -702,9 +812,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
                                 : { ok: false, msg: `Erwartet: ${drill.solution}` },
                           }));
                         }}
-                        className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                        className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-sm font-semibold cursor-pointer"
                       >
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
@@ -714,14 +824,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             [idx]: { ok: true, msg: `Tipp: ${drill.hint}` },
                           }))
                         }
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
                       >
                         Tipp
                       </button>
                     </div>
                     {drillFeedback[idx] && (
                       <div
-                        className={`text-xs font-medium ${
+                        className={`text-sm font-medium ${
                           drillFeedback[idx].ok
                             ? 'text-emerald-700 dark:text-emerald-300'
                             : 'text-rose-700 dark:text-rose-300'
@@ -739,7 +849,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               <div>
                 <label
                   htmlFor="custom-verb-input"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                  className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
                 >
                   Eigenes Verb in Zielsprache oder Deutsch konjugieren
                 </label>
@@ -758,7 +868,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     onClick={() => {
                       if (customVerb.trim()) void onConjugateCustomVerb(customVerb.trim());
                     }}
-                    className="rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                    className="rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-2 text-sm font-semibold cursor-pointer"
                   >
                     {isConjugating ? 'Lade...' : 'Konjugieren'}
                   </button>
@@ -767,10 +877,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  <span className="font-display text-xl font-bold text-slate-900 dark:text-white">
                     {lesson.verbConjugator.infinitive}
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-sm text-slate-600 dark:text-slate-400">
                     {' '}
                     — {lesson.verbConjugator.translation}
                   </span>
@@ -778,9 +888,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void onSpeakText(lesson.verbConjugator.infinitive, lessonLangCode)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-sm font-medium text-teal-700 dark:text-teal-300 cursor-pointer"
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <Volume2 className="w-4 h-4" />
                   Hören
                 </button>
               </div>
@@ -797,7 +907,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     key={key}
                     type="button"
                     onClick={() => setActiveTense(key)}
-                    className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`rounded-lg py-2 px-2 text-sm font-semibold transition-colors cursor-pointer ${
                       activeTense === key
                         ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
@@ -809,12 +919,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </div>
 
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
                     <tr>
-                      <th className="py-2.5 px-3 font-semibold">Person</th>
-                      <th className="py-2.5 px-3 font-semibold">Form (klickbar)</th>
-                      <th className="py-2.5 px-3 font-semibold">Deutsch</th>
+                      <th className="py-3 px-3.5 font-semibold">Person</th>
+                      <th className="py-3 px-3.5 font-semibold">Form (klickbar)</th>
+                      <th className="py-3 px-3.5 font-semibold">Deutsch</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -824,11 +934,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         onClick={() => void onSpeakText(`${row.person} ${row.form}`, lessonLangCode)}
                         className="hover:bg-teal-50/70 dark:hover:bg-teal-950/30 cursor-pointer"
                       >
-                        <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">{row.person}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-3.5 text-slate-600 dark:text-slate-400">{row.person}</td>
+                        <td className="py-3 px-3.5 font-semibold text-slate-900 dark:text-slate-100">
                           {row.form}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{row.de}</td>
+                        <td className="py-3 px-3.5 text-slate-600 dark:text-slate-300">{row.de}</td>
                       </tr>
                     ))}
                   </tbody>

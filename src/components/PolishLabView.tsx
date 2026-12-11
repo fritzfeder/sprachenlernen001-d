@@ -43,16 +43,16 @@ export const PolishLabView: React.FC<PolishLabViewProps> = ({ lesson, onSpeakTex
           {POLISH_CASES.map((c) => (
             <div
               key={c.num}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4"
             >
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <div className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
                 <span className={`inline-block w-2.5 h-2.5 rounded-full ${c.dotClass}`} />
                 {c.num}. {c.name} ({c.de})
               </div>
-              <div className="text-xs font-medium text-indigo-700 dark:text-indigo-300 mt-1">
+              <div className="text-sm font-medium text-indigo-700 dark:text-indigo-300 mt-1">
                 {c.questions}
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">{c.triggers}</div>
+              <div className="text-sm text-slate-600 dark:text-slate-400 mt-1">{c.triggers}</div>
             </div>
           ))}
         </div>
@@ -61,10 +61,10 @@ export const PolishLabView: React.FC<PolishLabViewProps> = ({ lesson, onSpeakTex
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Case Analysis from Text */}
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-3">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
             Kasus-Analyse aus dem Text
           </h3>
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {caseAnalysis.map((item, idx) => {
               const meta =
                 POLISH_CASES.find((c) => c.num === item.caseIndex) || POLISH_CASES.at(0)!;
@@ -73,18 +73,18 @@ export const PolishLabView: React.FC<PolishLabViewProps> = ({ lesson, onSpeakTex
                   key={idx}
                   type="button"
                   onClick={() => void onSpeakText(item.phrase, 'pl-PL')}
-                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 hover:border-teal-400 p-3 text-left transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 hover:border-teal-400 p-3.5 text-left transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-sm">
                     <span className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${meta.dotClass}`} />
-                    <strong className="text-slate-900 dark:text-white text-sm">
+                    <strong className="text-slate-900 dark:text-white text-base">
                       {item.phrase}
                     </strong>
-                    <span className="text-slate-500 dark:text-slate-400">· {item.caseName}</span>
+                    <span className="text-slate-600 dark:text-slate-400">· {item.caseName}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                     <span>{item.explanation}</span>
-                    <Volume2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                   </div>
                 </button>
               );
@@ -181,36 +181,36 @@ export const PolishLabView: React.FC<PolishLabViewProps> = ({ lesson, onSpeakTex
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="py-2.5 px-3 font-semibold">Bedeutung</th>
-                <th className="py-2.5 px-3 font-semibold">Niedokonany (Verlauf)</th>
-                <th className="py-2.5 px-3 font-semibold">Dokonany (Resultat)</th>
-                <th className="py-2.5 px-3 font-semibold">Beispiel (klickbar)</th>
+                <th className="py-3 px-3.5 font-semibold">Bedeutung</th>
+                <th className="py-3 px-3.5 font-semibold">Niedokonany (Verlauf)</th>
+                <th className="py-3 px-3.5 font-semibold">Dokonany (Resultat)</th>
+                <th className="py-3 px-3.5 font-semibold">Beispiel (klickbar)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {mergedAspects.map((pair, idx) => (
                 <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+                  <td className="py-3 px-3.5 text-slate-700 dark:text-slate-300">
                     {pair.meaningDe}
                   </td>
                   <td
                     onClick={() => void onSpeakText(pair.imperfective, 'pl-PL')}
-                    className="py-2.5 px-3 font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                    className="py-3 px-3.5 font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer"
                   >
                     {pair.imperfective}
                   </td>
                   <td
                     onClick={() => void onSpeakText(pair.perfective, 'pl-PL')}
-                    className="py-2.5 px-3 font-bold text-teal-700 dark:text-teal-300 cursor-pointer"
+                    className="py-3 px-3.5 font-bold text-teal-700 dark:text-teal-300 cursor-pointer"
                   >
                     {pair.perfective}
                   </td>
                   <td
                     onClick={() => void onSpeakText(`${pair.exampleImp} ${pair.examplePerf}`, 'pl-PL')}
-                    className="py-2.5 px-3 text-slate-600 dark:text-slate-300 cursor-pointer"
+                    className="py-3 px-3.5 text-slate-600 dark:text-slate-300 cursor-pointer"
                   >
                     {pair.exampleImp} / {pair.examplePerf}
                   </td>
