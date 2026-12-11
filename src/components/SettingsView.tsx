@@ -1,5 +1,23 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, KeyRound, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Type } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  History,
+  KeyRound,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  Type,
+} from 'lucide-react';
+import {
+  APP_CHANGELOG,
+  APP_VERSION_INFO,
+  formatBuildDateTime,
+} from '../data/version';
 import { AZURE_VOICES_BY_LANG } from '../services/audio';
 import type {
   AppSettings,
@@ -53,6 +71,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [showGemini, setShowGemini] = useState(false);
   const [showGc, setShowGc] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+
+  const { latest: latestVersion, deployNumber, commitMessage, buildTimestamp } =
+    APP_VERSION_INFO;
+  const formattedBuildTime = formatBuildDateTime(buildTimestamp);
+  const previousVersions = APP_CHANGELOG.slice(1);
 
   const modelOptions = Array.from(
     new Set([
@@ -530,6 +554,87 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Version Management & Changelog */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Versionsverwaltung
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs">
+            <span className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 font-bold">
+              Version {latestVersion.version} · Build #{latestVersion.build}
+            </span>
+            {deployNumber !== null && (
+              <span className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 px-2.5 py-1 font-semibold">
+                Deploy #{deployNumber}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
+              Letzte Änderung
+            </span>
+            <span className="font-mono-tabular">
+              {formattedBuildTime ? `Stand: ${formattedBuildTime}` : latestVersion.date}
+            </span>
+          </div>
+          <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+            {latestVersion.summary}
+          </p>
+          {commitMessage && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+              Git-Commit: <span className="font-mono-tabular">{commitMessage}</span>
+            </p>
+          )}
+        </div>
+
+        {previousVersions.length > 0 && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowVersionHistory((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            >
+              {showVersionHistory ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  Änderungsverlauf ausblenden
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  Frühere Versionen anzeigen ({previousVersions.length})
+                </>
+              )}
+            </button>
+
+            {showVersionHistory && (
+              <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                {previousVersions.map((entry) => (
+                  <li key={entry.build} className="p-3.5 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        v{entry.version} · Build #{entry.build}
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400">{entry.date}</span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {entry.summary}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

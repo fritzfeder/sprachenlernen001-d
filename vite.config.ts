@@ -11,6 +11,11 @@ export default defineConfig(() => {
 
   return {
     base,
+    define: {
+      'import.meta.env.VITE_BUILD_TIMESTAMP': JSON.stringify(
+        new Date().toISOString()
+      ),
+    },
     plugins: [
       react(),
       tailwindcss(),

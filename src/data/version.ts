@@ -1,0 +1,86 @@
+export interface VersionEntry {
+  build: number;
+  version: string;
+  date: string;
+  summary: string;
+}
+
+/**
+ * Chronologisches Änderungsprotokoll (neuester Eintrag ganz oben).
+ * Bei jeder neuen App-Änderung wird `build` hochgezählt und ein neuer Eintrag oben ergänzt.
+ */
+export const APP_CHANGELOG: VersionEntry[] = [
+  {
+    build: 5,
+    version: '1.5.0',
+    date: '2026-12-11',
+    summary:
+      'Versionsverwaltung mit fortlaufendem Zähler, Build-Zeitpunkt und Änderungsprotokoll unter Einstellungen ergänzt.',
+  },
+  {
+    build: 4,
+    version: '1.4.0',
+    date: '2026-12-11',
+    summary:
+      'Arabisch, Türkisch und Chinesisch hinzugefügt, mehrstufiges Sprach-Auswahlmenü für Karteikarten sowie neues Swahili-Labor.',
+  },
+  {
+    build: 3,
+    version: '1.3.0',
+    date: '2026-12-11',
+    summary:
+      'Wort-Kontextmenü zum Nachschlagen im Web, Kopieren, Teilen und Weiterleiten an eigene Ziel-Webapps integriert.',
+  },
+  {
+    build: 2,
+    version: '1.2.0',
+    date: '2026-12-11',
+    summary:
+      'Schriftgrößen-Auswahl (Normal / Groß / Sehr groß) sowie schnelle Stimmenwahl direkt neben „Alles vorlesen“ eingebaut.',
+  },
+  {
+    build: 1,
+    version: '1.1.0',
+    date: '2026-12-11',
+    summary:
+      'GitHub-Pages-Deployment und iPad-PWA-Installation mit Offline-Zwischenspeicher eingerichtet.',
+  },
+];
+
+const rawDeployNumber = import.meta.env.VITE_DEPLOY_NUMBER as string | undefined;
+const parsedDeployNumber =
+  rawDeployNumber && /^\d+$/.test(rawDeployNumber.trim())
+    ? Number(rawDeployNumber.trim())
+    : null;
+
+const rawCommitMessage = (
+  (import.meta.env.VITE_COMMIT_MESSAGE as string | undefined) || ''
+).trim();
+
+const rawBuildTimestamp = (
+  (import.meta.env.VITE_BUILD_TIMESTAMP as string | undefined) || ''
+).trim();
+
+export function formatBuildDateTime(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d);
+  } catch {
+    return iso.slice(0, 16).replace('T', ' ');
+  }
+}
+
+export const APP_VERSION_INFO = {
+  latest: APP_CHANGELOG[0],
+  deployNumber: parsedDeployNumber,
+  commitMessage: rawCommitMessage,
+  buildTimestamp: rawBuildTimestamp,
+};

@@ -36,12 +36,14 @@ jobs:
       - name: Build production bundle
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_DEPLOY_NUMBER: ${{ github.run_number }}
         run: |
           if [ -z "$PAGES_BASE_PATH" ] || [ "$PAGES_BASE_PATH" = "/" ]; then
             export VITE_BASE_PATH="/"
           else
             export VITE_BASE_PATH="${PAGES_BASE_PATH%/}/"
           fi
+          export VITE_COMMIT_MESSAGE="$(git log -1 --pretty=%s 2>/dev/null || true)"
           npm run build
 
       - name: Upload GitHub Pages artifact
