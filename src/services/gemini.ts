@@ -1,0 +1,370 @@
+import { parseLangEntry } from '../data/languages';
+import type {
+  AppSettings,
+  ConnectionState,
+  Lesson,
+  VerbConjugator,
+  WordLookupResult,
+} from '../types';
+
+export const AUTO_FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-4-hydrogen',
+];
+
+const MODEL_PRICING_PER_1M: Record<string, { in: number; out: number }> = {
+  'gemini-2.5-flash': { in: 0.15, out: 0.6 },
+  'gemini-2.5-flash-lite': { in: 0.075, out: 0.3 },
+  'gemini-2.5-pro': { in: 1.25, out: 10.0 },
+  'gemini-3-flash-preview': { in: 0.15, out: 0.6 },
+  'gemini-4-hydrogen': { in: 0.15, out: 0.6 },
+};
+
+function parseGeminiJson<T>(rawText: string): T {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned) as T;
+}
+
+export function computeUsageCost(
+  modelId: string,
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }
+): { promptTokens: number; outputTokens: number; callCost: number } {
+  const promptTokens = usageMetadata?.promptTokenCount || 0;
+  const outputTokens = usageMetadata?.candidatesTokenCount || 0;
+  const rates = MODEL_PRICING_PER_1M[modelId] || { in: 0.15, out: 0.6 };
+  const callCost = (promptTokens / 1e6) * rates.in + (outputTokens / 1e6) * rates.out;
+  return { promptTokens, outputTokens, callCost };
+}
+
+export async function fetchAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  const resp = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+  );
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  const models: string[] = (data.models || [])
+    .filter(
+      (m: { supportedGenerationMethods?: string[]; name?: string }) =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent')
+    )
+    .map((m: { name: string }) => m.name.replace('models/', ''))
+    .filter((name: string) => name.includes('gemini'));
+
+  if (models.length === 0) {
+    throw new Error('Keine Gemini-Modelle gefunden');
+  }
+  return models;
+}
+
+export async function callGeminiJson<T>(
+  settings: AppSettings,
+  liveModels: string[],
+  promptText: string,
+  systemInstruction: string
+): Promise<{
+  parsed: T;
+  usedModel: string;
+  usage: { promptTokens: number; outputTokens: number; callCost: number };
+}> {
+  const apiKey = settings.geminiKey.trim();
+  if (!apiKey) {
+    throw new Error('Bitte zuerst einen Google Gemini API-Key in den Einstellungen hinterlegen.');
+  }
+
+  const selectedModel = settings.model || 'auto';
+  const candidates =
+    selectedModel === 'auto'
+      ? Array.from(
+          new Set([
+            ...AUTO_FALLBACK_MODELS,
+            ...liveModels.filter((m) => m.includes('flash') || m.includes('lite')),
+          ])
+        )
+      : [selectedModel];
+
+  let lastError: Error | null = null;
+  for (const modelId of candidates) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (resp.status === 429 || resp.status === 404) {
+      lastError = new Error(`Modell ${modelId}: HTTP ${resp.status}`);
+      continue;
+    }
+
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      throw new Error(`HTTP ${resp.status}: ${errBody.slice(0, 160)}`);
+    }
+
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error('Leere Antwort vom Gemini-Modell erhalten.');
+    }
+
+    return {
+      parsed: parseGeminiJson<T>(rawText),
+      usedModel: modelId,
+      usage: computeUsageCost(modelId, data.usageMetadata),
+    };
+  }
+
+  throw lastError || new Error('Alle Modelle sind aktuell ausgelastet (HTTP 429).');
+}
+
+export async function generateLessonWithGemini(
+  settings: AppSettings,
+  liveModels: string[],
+  params: {
+    langEntry: string;
+    level: string;
+    mode: string;
+    length: string;
+    topic: string;
+  }
+) {
+  const { name: langName, code: langCode } = parseLangEntry(params.langEntry);
+  const isPolish = langCode === 'pl-PL';
+
+  const systemInstruction = `Du bist ein erfahrener Sprachdidaktik-Experte. Antworte strikt mit gültigem JSON ohne Markdown-Codeblöcke. Alle Erklärungen und Übersetzungen sind auf Deutsch. Alle Zielsprachen-Texte sind authentisch auf ${langName} (${langCode}).`;
+
+  const promptText = `Erstelle eine komplette Sprachlektion als JSON:
+- Sprache: ${langName} (${langCode})
+- Niveau: ${params.level}
+- Format: ${params.mode}
+- Länge: exakt ${params.length} Sätze
+- Thema: ${params.topic}
+
+Gib exakt dieses JSON-Schema zurück:
+{
+  "title": "Lektionstitel in der Zielsprache",
+  "sentences": [
+    {
+      "speaker": "Optionaler Sprechername bei Dialog, sonst leer",
+      "plTxt": "Satz in der Zielsprache",
+      "deTxt": "Natürliche deutsche Übersetzung",
+      "vocab": [
+        { "word": "Schlüsselwort aus dem Satz", "translation": "Deutsche Bedeutung", "note": "Grammatikhinweis" }
+      ]
+    }
+  ],
+  "grammarCoach": {
+    "topic": "Zentrales Grammatikthema dieser Lektion",
+    "explanation": "Prägnante Erklärung auf Deutsch",
+    "tableRows": [
+      { "form": "Form/Struktur", "usage": "Verwendung", "example": "Kurzes Beispiel in Zielsprache" }
+    ],
+    "pitfalls": ["Stolperfalle 1", "Stolperfalle 2"],
+    "examples": [
+      { "target": "Beispielsatz in Zielsprache", "de": "Deutsche Übersetzung" }
+    ],
+    "drills": [
+      { "prompt": "Umformungs-Drill 1 mit Lücke ___", "hint": "Kurzer Tipp", "solution": "Exaktes Lösungswort" },
+      { "prompt": "Umformungs-Drill 2 mit Lücke ___", "hint": "Kurzer Tipp", "solution": "Exaktes Lösungswort" }
+    ]
+  },
+  "verbConjugator": {
+    "infinitive": "Ein wichtiges Verb aus der Lektion",
+    "translation": "Deutsche Bedeutung",
+    "present": [{ "person": "1. Sg.", "form": "konjugierte Form", "de": "Übersetzung" }],
+    "past": [{ "person": "1. Sg.", "form": "Vergangenheitsform", "de": "Übersetzung" }],
+    "future": [{ "person": "1. Sg.", "form": "Zukunftsform", "de": "Übersetzung" }]
+  }${
+    isPolish
+      ? `,
+  "polishSpecial": {
+    "caseAnalysis": [
+      { "phrase": "Wortgruppe aus dem Text", "caseName": "Mianownik|Dopełniacz|Celownik|Biernik|Narzędnik|Miejscownik|Wołacz", "caseIndex": 2, "explanation": "Warum dieser Fall?" }
+    ],
+    "aspectPairs": [
+      { "imperfective": "Unvollendetes Verb", "perfective": "Vollendetes Verb", "meaningDe": "Bedeutung", "exampleImp": "Beispielsatz", "examplePerf": "Beispielsatz" }
+    ]
+  }`
+      : ''
+  }
+}
+Stelle sicher, dass verbConjugator in jeder Zeit 6 Personen enthält (1. Sg. bis 3. Pl.).`;
+
+  return callGeminiJson<Omit<Lesson, 'langEntry' | 'level' | 'mode' | 'topic'>>(
+    settings,
+    liveModels,
+    promptText,
+    systemInstruction
+  );
+}
+
+export async function conjugateVerbWithGemini(
+  settings: AppSettings,
+  liveModels: string[],
+  verb: string,
+  langEntry: string
+) {
+  const { name: langName, code: langCode } = parseLangEntry(langEntry);
+  const sys = 'Du bist ein Sprachlehrer. Gib ausschließlich valides JSON ohne Markdown zurück.';
+  const prompt = `Konjugiere das Verb "${verb}" in ${langName} (${langCode}) in den drei Zeiten Gegenwart (present), Vergangenheit (past) und Zukunft (future) mit jeweils 6 Personen.
+Schema:
+{
+  "infinitive": "Infinitiv in Zielsprache",
+  "translation": "Deutsche Bedeutung",
+  "present": [{ "person": "Person", "form": "Form", "de": "Deutsch" }],
+  "past": [{ "person": "Person", "form": "Form", "de": "Deutsch" }],
+  "future": [{ "person": "Person", "form": "Form", "de": "Deutsch" }]
+}`;
+
+  return callGeminiJson<VerbConjugator>(settings, liveModels, prompt, sys);
+}
+
+export async function lookupWordInSentence(
+  settings: AppSettings,
+  liveModels: string[],
+  word: string,
+  sentence: string,
+  langEntry: string
+) {
+  const { name: langName, code: langCode } = parseLangEntry(langEntry);
+  const sys = 'Du bist ein kompaktes Wörterbuch. Gib ausschließlich valides JSON ohne Markdown zurück.';
+  const prompt = `Erkläre das Wort "${word}" im Kontext dieses ${langName}-Satzes (${langCode}): "${sentence}".
+Schema:
+{
+  "word": "${word}",
+  "baseForm": "Grundform/Infinitiv",
+  "translation": "Kontextpassende deutsche Übersetzung",
+  "partOfSpeech": "Wortart auf Deutsch",
+  "grammarNote": "Kurzer Grammatikhinweis (z. B. Fall/Zeit/Aspekt)"
+}`;
+  return callGeminiJson<WordLookupResult>(settings, liveModels, prompt, sys);
+}
+
+export async function testAllConnections(settings: AppSettings): Promise<{
+  gemini: ConnectionState;
+  google: ConnectionState;
+  azure: ConnectionState;
+}> {
+  const gKey = settings.geminiKey.trim();
+  const gcKey = settings.gcTtsKey.trim();
+  const azKey = settings.azureTtsKey.trim();
+  const azReg = (settings.azureRegion || 'germanywestcentral').trim().toLowerCase();
+
+  let gemini: ConnectionState;
+  if (!gKey) {
+    gemini = { level: 'warn', title: 'Gemini API · Offline / Kein Key', detail: 'Kein API-Key eingetragen' };
+  } else {
+    try {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(gKey)}`
+      );
+      if (r.ok) {
+        const d = await r.json();
+        gemini = {
+          level: 'ok',
+          title: 'Gemini API · Verbunden',
+          detail: `${(d.models || []).length} Modelle erreichbar`,
+        };
+      } else {
+        gemini = {
+          level: 'err',
+          title: `Gemini API · Fehler (${r.status})`,
+          detail: 'API-Key oder Berechtigung prüfen',
+        };
+      }
+    } catch (e) {
+      gemini = {
+        level: 'err',
+        title: 'Gemini API · Netzwerkfehler',
+        detail: e instanceof Error ? e.message : 'Unbekannter Fehler',
+      };
+    }
+  }
+
+  let google: ConnectionState;
+  if (!gcKey) {
+    google = { level: 'warn', title: 'Google Cloud TTS · Offline / Kein Key', detail: 'Optional für HD-Stimmen' };
+  } else {
+    try {
+      const r = await fetch(
+        `https://texttospeech.googleapis.com/v1/voices?key=${encodeURIComponent(gcKey)}`
+      );
+      if (r.ok) {
+        const d = await r.json();
+        google = {
+          level: 'ok',
+          title: 'Google Cloud TTS · Verbunden',
+          detail: `${(d.voices || []).length} Stimmen aktiv`,
+        };
+      } else {
+        google = {
+          level: 'err',
+          title: `Google Cloud TTS · Fehler (${r.status})`,
+          detail: 'Cloud TTS API-Freigabe prüfen',
+        };
+      }
+    } catch (e) {
+      google = {
+        level: 'err',
+        title: 'Google Cloud TTS · Netzwerkfehler',
+        detail: e instanceof Error ? e.message : 'Unbekannter Fehler',
+      };
+    }
+  }
+
+  let azure: ConnectionState;
+  if (!azKey) {
+    azure = {
+      level: 'warn',
+      title: 'Microsoft Azure TTS · Offline / Kein Key',
+      detail: 'Optional inkl. Swahili Neural',
+    };
+  } else {
+    try {
+      const r = await fetch(
+        `https://${encodeURIComponent(azReg)}.tts.speech.microsoft.com/cognitiveservices/voices/list`,
+        { headers: { 'Ocp-Apim-Subscription-Key': azKey } }
+      );
+      if (r.ok) {
+        const d = await r.json();
+        azure = {
+          level: 'ok',
+          title: 'Microsoft Azure TTS · Verbunden',
+          detail: `${d.length} Neural-Stimmen (${azReg})`,
+        };
+      } else {
+        azure = {
+          level: 'err',
+          title: `Microsoft Azure TTS · Fehler (${r.status})`,
+          detail: `Region (${azReg}) oder Key prüfen`,
+        };
+      }
+    } catch (e) {
+      azure = {
+        level: 'err',
+        title: 'Microsoft Azure TTS · Netzwerkfehler',
+        detail: e instanceof Error ? e.message : 'Unbekannter Fehler',
+      };
+    }
+  }
+
+  return { gemini, google, azure };
+}

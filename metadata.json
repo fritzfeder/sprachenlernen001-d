@@ -1,0 +1,6 @@
+{
+  "name": "PolyGlot Studio Pro",
+  "description": "Eigenständige Zero-Dependency Sprachlern-App für 8 Sprachen mit KI-Lektionen, hybrider Audio-Engine, Polnisch-Kasus-Labor, Karteikarten, Offline-Zahlen-Trainer und Lektions-Archiv.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
