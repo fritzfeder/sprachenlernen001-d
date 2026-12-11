@@ -224,6 +224,94 @@ function numToRomanian(n: number): string {
   return parts.join(' ');
 }
 
+function numToTurkish(n: number): string {
+  if (n === 0) return 'sıfır';
+  const u = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+  const t = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+  const parts: string[] = [];
+  const th = Math.floor(n / 1000);
+  const h = Math.floor((n % 1000) / 100);
+  const ten = Math.floor((n % 100) / 10);
+  const one = n % 10;
+  if (th === 1) parts.push('bin');
+  else if (th > 1) parts.push(`${u.at(th)} bin`);
+  if (h === 1) parts.push('yüz');
+  else if (h > 1) parts.push(`${u.at(h)} yüz`);
+  if (ten > 0) parts.push(t.at(ten) || '');
+  if (one > 0) parts.push(u.at(one) || '');
+  return parts.join(' ');
+}
+
+function numToArabic(n: number): string {
+  if (n === 0) return 'صفر';
+  const u = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+  const t10 = [
+    'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر',
+    'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر',
+  ];
+  const t = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const h = [
+    '', 'مئة', 'مئتان', 'ثلاثمئة', 'أربعمئة',
+    'خمسمئة', 'ستمئة', 'سبعمئة', 'ثمانمئة', 'تسعمئة',
+  ];
+  const parts: string[] = [];
+  const th = Math.floor(n / 1000);
+  const hun = Math.floor((n % 1000) / 100);
+  const rem = n % 100;
+  if (th === 1) parts.push('ألف');
+  else if (th === 2) parts.push('ألفان');
+  else if (th > 2) parts.push(`${u.at(th)} آلاف`);
+  if (hun > 0) parts.push(h.at(hun) || '');
+  if (rem >= 10 && rem < 20) {
+    parts.push(t10.at(rem - 10) || '');
+  } else {
+    const ten = Math.floor(rem / 10);
+    const one = rem % 10;
+    if (one > 0 && ten > 1) parts.push(`${u.at(one)} و${t.at(ten)}`);
+    else if (ten > 1) parts.push(t.at(ten) || '');
+    else if (one > 0) parts.push(u.at(one) || '');
+  }
+  return parts.join(' و');
+}
+
+function numToChinese(n: number): string {
+  if (n === 0) return '零';
+  const d = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const th = Math.floor(n / 1000);
+  const h = Math.floor((n % 1000) / 100);
+  const ten = Math.floor((n % 100) / 10);
+  const one = n % 10;
+  let out = '';
+  let needZero = false;
+
+  if (th > 0) {
+    out += `${th === 2 ? '两' : d.at(th)}千`;
+  }
+  if (h > 0) {
+    out += `${h === 2 && th > 0 ? '两' : d.at(h)}百`;
+  } else if (th > 0 && (ten > 0 || one > 0)) {
+    needZero = true;
+  }
+  if (ten > 0) {
+    if (needZero) {
+      out += '零';
+      needZero = false;
+    }
+    if (ten === 1 && th === 0 && h === 0) {
+      out += '十';
+    } else {
+      out += `${d.at(ten)}十`;
+    }
+  } else if (h > 0 && one > 0) {
+    needZero = true;
+  }
+  if (one > 0) {
+    if (needZero) out += '零';
+    out += d.at(one) || '';
+  }
+  return out;
+}
+
 export function convertNumberByLang(n: number, langCode: string): string {
   const clamped = Math.max(0, Math.min(9999, Math.floor(Number(n) || 0)));
   switch (langCode) {
@@ -242,6 +330,12 @@ export function convertNumberByLang(n: number, langCode: string): string {
       return numToSpanish(clamped);
     case 'fr-FR':
       return numToFrench(clamped);
+    case 'tr-TR':
+      return numToTurkish(clamped);
+    case 'ar-SA':
+      return numToArabic(clamped);
+    case 'zh-CN':
+      return numToChinese(clamped);
     default:
       return String(clamped);
   }
@@ -290,6 +384,35 @@ export function formatTimeByLang(hour: number, minute: number, langCode: string)
     return { de: deLabel, target: spoken, extra: `24h: ${hh}:${mm}`, answerKey: `${hh}:${mm}` };
   }
 
+  if (langCode === 'zh-CN') {
+    const hWord = hour === 2 ? '两' : numToChinese(hour);
+    const spoken =
+      minute === 0
+        ? `${hWord}点整`
+        : minute === 30
+        ? `${hWord}点半`
+        : `${hWord}点${minute < 10 ? '零' : ''}${numToChinese(minute)}分`;
+    return { de: deLabel, target: spoken, extra: `Ziffern: ${hh}:${mm}`, answerKey: `${hh}:${mm}` };
+  }
+
+  if (langCode === 'tr-TR') {
+    const spoken =
+      minute === 0
+        ? `Saat ${numToTurkish(hour)}`
+        : minute === 30
+        ? `Saat ${numToTurkish(hour)} buçuk`
+        : `Saat ${numToTurkish(hour)} ${numToTurkish(minute)}`;
+    return { de: deLabel, target: spoken, extra: `Ziffern: ${hh}:${mm}`, answerKey: `${hh}:${mm}` };
+  }
+
+  if (langCode === 'ar-SA') {
+    const spoken =
+      minute === 0
+        ? `الساعة ${numToArabic(hour)}`
+        : `الساعة ${numToArabic(hour)} و${numToArabic(minute)} دقيقة`;
+    return { de: deLabel, target: spoken, extra: `Ziffern: ${hh}:${mm}`, answerKey: `${hh}:${mm}` };
+  }
+
   const spoken = `${convertNumberByLang(hour, langCode)} : ${
     minute === 0 ? '00' : convertNumberByLang(minute, langCode)
   }`;
@@ -333,10 +456,18 @@ export function formatDateByLang(day: number, month: number, langCode: string): 
     'ro-RO': ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'],
     'es-ES': ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
     'fr-FR': ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    'tr-TR': ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
+    'ar-SA': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    'zh-CN': ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'],
   };
   const mName = (monthsByLang[langCode] || deMonths).at(month - 1);
   const dayWord = convertNumberByLang(day, langCode);
-  const target = langCode === 'es-ES' ? `${dayWord} de ${mName}` : `${dayWord} ${mName}`;
+  const target =
+    langCode === 'es-ES'
+      ? `${dayWord} de ${mName}`
+      : langCode === 'zh-CN'
+      ? `${mName}${dayWord}日`
+      : `${dayWord} ${mName}`;
   return {
     de: deLabel,
     target,
@@ -382,6 +513,9 @@ export function formatPriceByLang(major: number, minor: number, langCode: string
     'ro-RO': { maj: 'lei', min: 'bani', sym: 'RON' },
     'es-ES': { maj: 'euros', min: 'céntimos', sym: 'EUR' },
     'fr-FR': { maj: 'euros', min: 'centimes', sym: 'EUR' },
+    'tr-TR': { maj: 'lira', min: 'kuruş', sym: 'TRY' },
+    'ar-SA': { maj: 'ريال', min: 'هللة', sym: 'SAR' },
+    'zh-CN': { maj: '元', min: '分', sym: 'CNY' },
   };
   const c = currMap[langCode] || { maj: 'euro', min: 'cents', sym: 'EUR' };
   const target =

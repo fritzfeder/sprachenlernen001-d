@@ -1,4 +1,9 @@
-import type { Lesson, PolishAspectPair } from '../types';
+import type {
+  Lesson,
+  PolishAspectPair,
+  SwahiliClassItem,
+  SwahiliTensePair,
+} from '../types';
 
 export const SUPPORTED_LANGUAGES = [
   'Polnisch|pl-PL',
@@ -9,6 +14,9 @@ export const SUPPORTED_LANGUAGES = [
   'Rumänisch|ro-RO',
   'Spanisch|es-ES',
   'Französisch|fr-FR',
+  'Arabisch|ar-SA',
+  'Türkisch|tr-TR',
+  'Chinesisch|zh-CN',
 ] as const;
 
 export interface LanguageTheme {
@@ -76,6 +84,27 @@ export const LANGUAGE_META: Record<string, LanguageTheme> = {
     borderClass: 'border-sky-200 dark:border-sky-800/60',
     tag: 'FR',
   },
+  'ar-SA': {
+    accentHex: '#0d9488',
+    badgeBg: 'bg-teal-50 dark:bg-teal-950/50',
+    badgeText: 'text-teal-700 dark:text-teal-300',
+    borderClass: 'border-teal-200 dark:border-teal-800/60',
+    tag: 'AR',
+  },
+  'tr-TR': {
+    accentHex: '#dc2626',
+    badgeBg: 'bg-red-50 dark:bg-red-950/50',
+    badgeText: 'text-red-700 dark:text-red-300',
+    borderClass: 'border-red-200 dark:border-red-800/60',
+    tag: 'TR',
+  },
+  'zh-CN': {
+    accentHex: '#9333ea',
+    badgeBg: 'bg-purple-50 dark:bg-purple-950/50',
+    badgeText: 'text-purple-700 dark:text-purple-300',
+    borderClass: 'border-purple-200 dark:border-purple-800/60',
+    tag: 'ZH',
+  },
 };
 
 export function parseLangEntry(entry: string): { name: string; code: string } {
@@ -84,6 +113,29 @@ export function parseLangEntry(entry: string): { name: string; code: string } {
     name: parts.at(0) || 'Polnisch',
     code: parts.at(1) || 'pl-PL',
   };
+}
+
+export function isRtlLang(langCode: string): boolean {
+  return langCode.toLowerCase().startsWith('ar');
+}
+
+export function tokenizeSentence(text: string, langCode: string): string[] {
+  const raw = String(text || '');
+  if (!raw) return [];
+  if (langCode.toLowerCase().startsWith('zh') && !/\s/.test(raw)) {
+    const SegmenterCtor = (Intl as unknown as {
+      Segmenter?: new (
+        locale: string,
+        opts: { granularity: 'word' | 'grapheme' }
+      ) => { segment: (input: string) => Iterable<{ segment: string }> };
+    }).Segmenter;
+    if (typeof SegmenterCtor === 'function') {
+      const seg = new SegmenterCtor('zh-CN', { granularity: 'word' });
+      return Array.from(seg.segment(raw), (s) => s.segment);
+    }
+    return Array.from(raw);
+  }
+  return raw.split(/(\s+)/);
 }
 
 export const SCENARIO_CHIPS = [
@@ -243,6 +295,207 @@ export const BASE_POLISH_ASPECTS: PolishAspectPair[] = [
     perfective: 'zamówić',
     exampleImp: 'Często zamawiam herbatę z miodem.',
     examplePerf: 'Zamówiliśmy stolik przy oknie.',
+  },
+];
+
+export const SWAHILI_NOUN_CLASSES = [
+  {
+    num: 1,
+    name: 'M- / WA-',
+    classes: 'Kl. 1/2',
+    category: 'Menschen & Lebewesen',
+    prefixes: 'Nomen: m-, mw- / wa- · Verb: a- / wa-',
+    example: 'mtu / watu · mtoto / watoto',
+    dotClass: 'bg-emerald-600',
+  },
+  {
+    num: 2,
+    name: 'M- / MI-',
+    classes: 'Kl. 3/4',
+    category: 'Bäume, Pflanzen & Natur',
+    prefixes: 'Nomen: m-, mw- / mi- · Verb: u- / i-',
+    example: 'mti / miti · mji / miji',
+    dotClass: 'bg-teal-600',
+  },
+  {
+    num: 3,
+    name: 'JI- / MA-',
+    classes: 'Kl. 5/6',
+    category: 'Früchte, Paare & Flüssigkeiten',
+    prefixes: 'Nomen: ∅, ji- / ma- · Verb: li- / ya-',
+    example: 'jina / majina · maji (Pl.)',
+    dotClass: 'bg-amber-600',
+  },
+  {
+    num: 4,
+    name: 'KI- / VI-',
+    classes: 'Kl. 7/8',
+    category: 'Dinge, Werkzeuge & Sprachen',
+    prefixes: 'Nomen: ki-, ch- / vi-, vy- · Verb: ki- / vi-',
+    example: 'kitabu / vitabu · Kiswahili',
+    dotClass: 'bg-indigo-600',
+  },
+  {
+    num: 5,
+    name: 'N- / N-',
+    classes: 'Kl. 9/10',
+    category: 'Tiere, Lehnwörter & Alltag',
+    prefixes: 'Nomen: n-, ny-, ∅ (Sg.=Pl.) · Verb: i- / zi-',
+    example: 'nyumba / nyumba · kahawa',
+    dotClass: 'bg-rose-600',
+  },
+  {
+    num: 6,
+    name: 'U- / N-',
+    classes: 'Kl. 11/14',
+    category: 'Abstrakta & Langgezogenes',
+    prefixes: 'Nomen: u-, w- · Verb: u-',
+    example: 'uhuru (Freiheit) · usiku (Nacht)',
+    dotClass: 'bg-violet-600',
+  },
+  {
+    num: 7,
+    name: 'PA- / KU- / MU-',
+    classes: 'Kl. 16–18',
+    category: 'Ortsklassen (Lokativ -ni)',
+    prefixes: 'pa- (genau da), ku- (Richtung), m- (drinnen)',
+    example: 'nyumbani (zu Hause) · hapa / huku',
+    dotClass: 'bg-sky-600',
+  },
+] as const;
+
+export const SWAHILI_GRAMMAR_DRILLS = [
+  {
+    classLabel: 'Kl. 1/2 · M-/WA- (Subjektpräfix im Präsens)',
+    prompt: 'Mimi ... (soma, Gegenwart) kitabu cha Kiswahili.',
+    answer: 'ninasoma',
+    hint: 'ni- (ich) + -na- (Gegenwart) + soma',
+    explanation: "Im Swahili verschmilzt das Subjektpräfix mit dem Zeitmarker: ni- + -na- + soma = ninasoma.",
+  },
+  {
+    classLabel: 'Kl. 7/8 · KI-/VI- (Pluralbildung)',
+    prompt: 'Hiki ni kitabu kizuri. Hivi ni ... (kitabu, Plural) vizuri.',
+    answer: 'vitabu',
+    hint: 'KI- im Singular wird im Plural zu VI-',
+    explanation: 'In der KI-/VI-Klasse (Kl. 7/8) wechselt das Präfix im Plural von ki- zu vi-: kitabu -> vitabu.',
+  },
+  {
+    classLabel: 'Zeitmarker · Vergangenheit (-li-)',
+    prompt: 'Jana sisi ... (enda, Vergangenheit) sokoni.',
+    answer: 'tulienda',
+    hint: 'tu- (wir) + -li- (Vergangenheit) + enda',
+    explanation: "Für die Vergangenheit steht der Zeitmarker -li-: tu- + -li- + enda = tulienda (wir gingen).",
+  },
+  {
+    classLabel: 'Zeitmarker · Zukunft (-ta-)',
+    prompt: 'Kesho yeye ... (fika, Zukunft) mapema.',
+    answer: 'atafika',
+    hint: 'a- (er/sie) + -ta- (Zukunft) + fika',
+    explanation: "Für die Zukunft steht -ta- nach dem Subjektpräfix: a- + -ta- + fika = atafika.",
+  },
+  {
+    classLabel: 'Verneinung · Präsens (1. Person Sg.)',
+    prompt: 'Mimi ... (taka, verneint: ich will nicht) sukari.',
+    answer: 'sitaki',
+    hint: 'si- (ich nicht) + Stamm + Endung -a wird zu -i',
+    explanation: "In der Präsens-Verneinung entfällt -na-, 'ni-' wird zu 'si-' und das Schluss-a wird zu -i: sitaki.",
+  },
+  {
+    classLabel: 'Kl. 16–18 · Lokativ (-ni)',
+    prompt: 'Ninakaa ... (nyumba -> zu Hause) leo.',
+    answer: 'nyumbani',
+    hint: 'Hänge die Orts-Endung -ni an das Nomen',
+    explanation: "Durch das Suffix -ni entsteht eine Ortsangabe (in/bei/zu): nyumba -> nyumbani.",
+  },
+] as const;
+
+export const BASE_SWAHILI_VERBS: SwahiliTensePair[] = [
+  {
+    verb: 'kusoma',
+    meaningDe: 'lesen / lernen',
+    present: 'ninasoma (ich lese)',
+    past: 'nilisoma (ich las)',
+    future: 'nitasoma (ich werde lesen)',
+    negative: 'sisomi (ich lese nicht)',
+  },
+  {
+    verb: 'kunywa',
+    meaningDe: 'trinken',
+    present: 'ninakunywa (ich trinke)',
+    past: 'nilikunywa (ich trank)',
+    future: 'nitakunywa (ich werde trinken)',
+    negative: 'sinywi (ich trinke nicht)',
+  },
+  {
+    verb: 'kuenda',
+    meaningDe: 'gehen / fahren',
+    present: 'ninaenda (ich gehe)',
+    past: 'nilienda (ich ging)',
+    future: 'nitaenda (ich werde gehen)',
+    negative: 'siendi (ich gehe nicht)',
+  },
+  {
+    verb: 'kununua',
+    meaningDe: 'kaufen',
+    present: 'ninanunua (ich kaufe)',
+    past: 'nilinunua (ich kaufte)',
+    future: 'nitanunua (ich werde kaufen)',
+    negative: 'sinunui (ich kaufe nicht)',
+  },
+  {
+    verb: 'kuzungumza',
+    meaningDe: 'sprechen',
+    present: 'ninazungumza (ich spreche)',
+    past: 'nilizungumza (ich sprach)',
+    future: 'nitazungumza (ich werde sprechen)',
+    negative: 'sizungumzi (ich spreche nicht)',
+  },
+  {
+    verb: 'kupenda',
+    meaningDe: 'mögen / lieben',
+    present: 'ninapenda (ich mag)',
+    past: 'nilipenda (ich mochte)',
+    future: 'nitapenda (ich werde mögen)',
+    negative: 'sipendi (ich mag nicht)',
+  },
+];
+
+export const DEMO_SWAHILI_ANALYSIS: SwahiliClassItem[] = [
+  {
+    phrase: 'mtoto / watoto',
+    className: 'M- / WA- (Kl. 1/2)',
+    classIndex: 1,
+    explanation: 'Personen-Klasse: Singular m-, Plural wa-',
+  },
+  {
+    phrase: 'mji mzuri',
+    className: 'M- / MI- (Kl. 3/4)',
+    classIndex: 2,
+    explanation: 'Adjektiv übernimmt das Klassenpräfix m- (mji mzuri)',
+  },
+  {
+    phrase: 'maji baridi',
+    className: 'JI- / MA- (Kl. 5/6)',
+    classIndex: 3,
+    explanation: 'Flüssigkeiten stehen im Swahili typischerweise in Klasse 6 (ma-)',
+  },
+  {
+    phrase: 'kitabu changu',
+    className: 'KI- / VI- (Kl. 7/8)',
+    classIndex: 4,
+    explanation: 'Possessivpronomen passt sich an KI- an: ki- + -angu -> changu',
+  },
+  {
+    phrase: 'kahawa bila sukari',
+    className: 'N- / N- (Kl. 9/10)',
+    classIndex: 5,
+    explanation: 'Lehn- und Alltagswörter bleiben in Singular und Plural gleich',
+  },
+  {
+    phrase: 'sokoni',
+    className: 'PA- / KU- / MU- (Kl. 16–18)',
+    classIndex: 7,
+    explanation: 'Ortsform mit Suffix -ni: soko (Markt) -> sokoni (auf dem Markt)',
   },
 ];
 

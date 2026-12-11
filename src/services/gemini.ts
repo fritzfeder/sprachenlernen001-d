@@ -148,8 +148,15 @@ export async function generateLessonWithGemini(
 ) {
   const { name: langName, code: langCode } = parseLangEntry(params.langEntry);
   const isPolish = langCode === 'pl-PL';
+  const isSwahili = langCode === 'sw-TZ';
+  const scriptHint =
+    langCode === 'zh-CN'
+      ? ' Schreibe alle chinesischen Sätze in vereinfachten chinesischen Schriftzeichen (Hanzi) und ergänze in den Vokabel-Notizen bei Bedarf die Pinyin-Aussprache.'
+      : langCode === 'ar-SA'
+      ? ' Schreibe alle arabischen Sätze in modernem Hocharabisch (Fusha) mit gut lesbarer Schrift und ergänze in den Vokabel-Notizen bei Bedarf die Umschrift.'
+      : '';
 
-  const systemInstruction = `Du bist ein erfahrener Sprachdidaktik-Experte. Antworte strikt mit gültigem JSON ohne Markdown-Codeblöcke. Alle Erklärungen und Übersetzungen sind auf Deutsch. Alle Zielsprachen-Texte sind authentisch auf ${langName} (${langCode}).`;
+  const systemInstruction = `Du bist ein erfahrener Sprachdidaktik-Experte. Antworte strikt mit gültigem JSON ohne Markdown-Codeblöcke. Alle Erklärungen und Übersetzungen sind auf Deutsch. Alle Zielsprachen-Texte sind authentisch auf ${langName} (${langCode}).${scriptHint}`;
 
   const promptText = `Erstelle eine komplette Sprachlektion als JSON:
 - Sprache: ${langName} (${langCode})
@@ -201,6 +208,16 @@ Gib exakt dieses JSON-Schema zurück:
     ],
     "aspectPairs": [
       { "imperfective": "Unvollendetes Verb", "perfective": "Vollendetes Verb", "meaningDe": "Bedeutung", "exampleImp": "Beispielsatz", "examplePerf": "Beispielsatz" }
+    ]
+  }`
+      : isSwahili
+      ? `,
+  "swahiliSpecial": {
+    "nounClassAnalysis": [
+      { "phrase": "Wortgruppe aus dem Text", "className": "M- / WA- (Kl. 1/2)|M- / MI- (Kl. 3/4)|JI- / MA- (Kl. 5/6)|KI- / VI- (Kl. 7/8)|N- / N- (Kl. 9/10)|U- / N- (Kl. 11/14)|PA- / KU- / MU- (Kl. 16–18)", "classIndex": 1, "explanation": "Warum diese Nominalklasse / Konkordanz?" }
+    ],
+    "verbForms": [
+      { "verb": "ku-Infinitiv", "meaningDe": "Deutsche Bedeutung", "present": "Gegenwart (-na-)", "past": "Vergangenheit (-li-)", "future": "Zukunft (-ta-)", "negative": "Verneinung (si-/ha-...-i)" }
     ]
   }`
       : ''

@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
+  Check,
+  ChevronDown,
   Download,
   FileText,
+  Filter,
   Layers,
   Plus,
   RefreshCw,
@@ -11,7 +14,12 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, parseLangEntry } from '../data/languages';
+import {
+  SUPPORTED_LANGUAGES,
+  isRtlLang,
+  parseLangEntry,
+  tokenizeSentence,
+} from '../data/languages';
 import {
   convertNumberByLang,
   formatDateByLang,
@@ -62,12 +70,33 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [onlyDue, setOnlyDue] = useState(false);
   const [fcIdx, setFcIdx] = useState(0);
   const [fcFlipped, setFcFlipped] = useState(false);
-  const [filterLang, setFilterLang] = useState('ALL');
+  // Empty array = "Alle Sprachen"
+  const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
   const [newTarget, setNewTarget] = useState('');
   const [newDe, setNewDe] = useState('');
   const [newNote, setNewNote] = useState('');
   const [ankiPaste, setAnkiPaste] = useState('');
+
+  useEffect(() => {
+    if (!langMenuOpen) return undefined;
+    const handleOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [langMenuOpen]);
 
   // Cloze state
   const [clozeSeed, setClozeSeed] = useState(1);
@@ -90,12 +119,58 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const { code: activeLangCode } = parseLangEntry(langEntry);
   const { code: lessonLangCode } = parseLangEntry(lesson.langEntry);
 
-  const dueCount = useMemo(() => vocab.filter((c) => isCardDue(c)).length, [vocab]);
+  const isAllLangs = selectedLangs.length === 0;
+
+  const toggleLanguageSelection = (entry: string) => {
+    setSelectedLangs((prev) => {
+      const exists = prev.includes(entry);
+      const next = exists ? prev.filter((item) => item !== entry) : [...prev, entry];
+      if (next.length === SUPPORTED_LANGUAGES.length) return [];
+      return next;
+    });
+    setFcIdx(0);
+    setFcFlipped(false);
+  };
+
+  const selectAllLanguages = () => {
+    setSelectedLangs([]);
+    setFcIdx(0);
+    setFcFlipped(false);
+  };
+
+  const selectSingleLanguage = (entry: string) => {
+    setSelectedLangs([entry]);
+    setFcIdx(0);
+    setFcFlipped(false);
+  };
+
+  const langCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const v of vocab) {
+      counts[v.langEntry] = (counts[v.langEntry] || 0) + 1;
+    }
+    return counts;
+  }, [vocab]);
+
+  const langSelectionLabel = useMemo(() => {
+    if (selectedLangs.length === 0) return 'Alle Sprachen';
+    if (selectedLangs.length === 1) return parseLangEntry(selectedLangs[0]).name;
+    return `${selectedLangs.length} Sprachen`;
+  }, [selectedLangs]);
+
+  const langFilteredVocab = useMemo(() => {
+    if (selectedLangs.length === 0) return vocab;
+    return vocab.filter((v) => selectedLangs.includes(v.langEntry));
+  }, [vocab, selectedLangs]);
+
+  const dueCount = useMemo(
+    () => langFilteredVocab.filter((c) => isCardDue(c)).length,
+    [langFilteredVocab]
+  );
 
   const filteredVocab = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return vocab.filter((v) => {
-      if (filterLang !== 'ALL' && v.langEntry !== filterLang) return false;
+    return langFilteredVocab.filter((v) => {
       if (onlyDue && !isCardDue(v)) return false;
       if (
         q &&
@@ -107,19 +182,21 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       }
       return true;
     });
-  }, [vocab, filterLang, onlyDue, search]);
+  }, [langFilteredVocab, onlyDue, search]);
 
-  const currentCard = filteredVocab.length > 0 ? filteredVocab.at(fcIdx % filteredVocab.length) : undefined;
+  const currentCard =
+    filteredVocab.length > 0 ? filteredVocab.at(fcIdx % filteredVocab.length) : undefined;
 
   // Cloze generation (0 Tokens)
   const clozeData = useMemo(() => {
     void clozeSeed;
     const maskedWords: string[] = [];
+    const minLen = lessonLangCode.toLowerCase().startsWith('zh') ? 1 : 4;
     const items = (lesson.sentences || []).map((s) => {
-      const tokens = String(s.plTxt || '').split(/\s+/);
+      const tokens = tokenizeSentence(s.plTxt, lessonLangCode).filter((tok) => !/^\s+$/.test(tok));
       const eligible = tokens
-        .map((tok, i) => ({ tok, clean: tok.replace(/[.,!?;:„"()]/g, ''), i }))
-        .filter((x) => x.clean.length >= 4);
+        .map((tok, i) => ({ tok, clean: tok.replace(/[.,!?;:„"()，。！？、]/g, ''), i }))
+        .filter((x) => x.clean.length >= minLen);
       if (eligible.length === 0) {
         return { tokens, targetIdx: -1, solution: '', fullText: s.plTxt };
       }
@@ -129,7 +206,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     });
     const wordBank = [...maskedWords].sort(() => Math.random() - 0.5);
     return { items, wordBank };
-  }, [lesson, clozeSeed]);
+  }, [lesson, clozeSeed, lessonLangCode]);
 
   // Number trainer output
   const numResult = useMemo(() => {
@@ -247,7 +324,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         </div>
 
         <div className="text-sm font-medium text-slate-600 dark:text-slate-300 px-2">
-          Heute fällig: <strong className="text-indigo-600 dark:text-indigo-400">{dueCount}</strong> / {vocab.length} Karten
+          Heute fällig: <strong className="text-indigo-600 dark:text-indigo-400">{dueCount}</strong> / {langFilteredVocab.length} Karten
         </div>
       </div>
 
@@ -261,7 +338,109 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Spaced-Repetition Trainer (SM-2)
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Multi-Language Selector Menu */}
+                  <div className="relative" ref={langMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setLangMenuOpen((open) => !open)}
+                      aria-expanded={langMenuOpen}
+                      aria-haspopup="true"
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        !isAllLangs
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Filter className="w-3.5 h-3.5" />
+                      <span>{langSelectionLabel}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {langMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg z-30 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            Sprachen für Karteikarten
+                          </span>
+                          <button
+                            type="button"
+                            onClick={selectAllLanguages}
+                            className={`rounded-md px-2 py-1 text-xs font-semibold cursor-pointer ${
+                              isAllLangs
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            Alle ({vocab.length})
+                          </button>
+                        </div>
+
+                        <div className="max-h-64 overflow-y-auto space-y-1 pr-1">
+                          {SUPPORTED_LANGUAGES.map((entry) => {
+                            const parsed = parseLangEntry(entry);
+                            const checked = selectedLangs.includes(entry);
+                            const count = langCounts[entry] || 0;
+                            return (
+                              <div
+                                key={entry}
+                                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                              >
+                                <label className="flex items-center gap-2.5 flex-1 cursor-pointer text-sm text-slate-800 dark:text-slate-200">
+                                  <span
+                                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                                      checked || isAllLangs
+                                        ? checked
+                                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                                          : 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400'
+                                        : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950'
+                                    }`}
+                                  >
+                                    {(checked || isAllLangs) && <Check className="w-3 h-3" />}
+                                  </span>
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleLanguageSelection(entry)}
+                                    className="sr-only"
+                                  />
+                                  <span className="truncate">{parsed.name}</span>
+                                </label>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                                    {count}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => selectSingleLanguage(entry)}
+                                    className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                  >
+                                    Nur
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            {isAllLangs
+                              ? 'Alle Sprachen aktiv'
+                              : `${selectedLangs.length} ausgewählt`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setLangMenuOpen(false)}
+                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 text-xs font-semibold cursor-pointer"
+                          >
+                            Fertig
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -269,7 +448,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       setFcIdx(0);
                       setFcFlipped(false);
                     }}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
                       onlyDue
                         ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
@@ -282,6 +461,22 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   </span>
                 </div>
               </div>
+
+              {!isAllLangs && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <span>Aktive Auswahl:</span>
+                  <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                    {selectedLangs.map((e) => parseLangEntry(e).name).join(' · ')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={selectAllLanguages}
+                    className="ml-1 text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer"
+                  >
+                    (Alle wählen)
+                  </button>
+                </div>
+              )}
 
               <div
                 role="button"
@@ -301,7 +496,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       {parseLangEntry(currentCard.langEntry).name}
                       {currentCard.note ? ` · ${currentCard.note}` : ''} · {formatNextDueDe(currentCard)}
                     </div>
-                    <div className="font-display text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">
+                    <div
+                      dir={!fcFlipped && isRtlLang(parseLangEntry(currentCard.langEntry).code) ? 'rtl' : 'ltr'}
+                      className="font-display text-2xl md:text-3xl font-bold text-slate-900 dark:text-white"
+                    >
                       {fcFlipped ? currentCard.de : currentCard.target}
                     </div>
                     <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
@@ -311,8 +509,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 ) : (
                   <div className="text-sm text-slate-500 dark:text-slate-400">
                     {onlyDue
-                      ? 'Alle fälligen Karten für heute geschafft!'
-                      : 'Keine Karten in dieser Auswahl.'}
+                      ? 'Alle fälligen Karten in dieser Sprachauswahl geschafft!'
+                      : 'Keine Karten in dieser Sprachauswahl.'}
                   </div>
                 )}
               </div>
@@ -499,22 +697,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           {/* Vocabulary Table */}
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={filterLang}
-                  onChange={(e) => {
-                    setFilterLang(e.target.value);
-                    setFcIdx(0);
-                  }}
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-medium"
-                >
-                  <option value="ALL">Alle Sprachen</option>
-                  {SUPPORTED_LANGUAGES.map((entry) => (
-                    <option key={entry} value={entry}>
-                      {parseLangEntry(entry).name}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   value={search}
@@ -523,8 +706,17 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     setFcIdx(0);
                   }}
                   placeholder="Merkliste durchsuchen..."
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs w-52"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm w-60"
                 />
+                {!isAllLangs && (
+                  <button
+                    type="button"
+                    onClick={selectAllLanguages}
+                    className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                  >
+                    Filter: {langSelectionLabel} ×
+                  </button>
+                )}
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {filteredVocab.length} Einträge

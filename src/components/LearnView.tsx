@@ -21,7 +21,9 @@ import {
   LANGUAGE_META,
   SCENARIO_CHIPS,
   SUPPORTED_LANGUAGES,
+  isRtlLang,
   parseLangEntry,
+  tokenizeSentence,
 } from '../data/languages';
 import { AZURE_VOICES_BY_LANG, filterBrowserVoicesForLang } from '../services/audio';
 import { buildWordResearchLinks } from '../services/wordLinks';
@@ -528,7 +530,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div className="space-y-3">
             {(lesson.sentences || []).map((s, sIdx) => {
               const isSpeaking = speakingIdx === sIdx;
-              const tokens = String(s.plTxt || '').split(/(\s+)/);
+              const tokens = tokenizeSentence(s.plTxt, lessonLangCode);
+              const rtl = isRtlLang(lessonLangCode);
               return (
                 <div
                   key={`${sIdx}-${s.plTxt.slice(0, 12)}`}
@@ -539,7 +542,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="text-lg md:text-xl leading-relaxed font-medium text-slate-900 dark:text-slate-100">
+                    <div
+                      dir={rtl ? 'rtl' : 'ltr'}
+                      className={`flex-1 text-lg md:text-xl leading-relaxed font-medium text-slate-900 dark:text-slate-100 ${
+                        rtl ? 'text-right' : 'text-left'
+                      }`}
+                    >
                       {s.speaker && (
                         <span className="font-bold text-indigo-600 dark:text-indigo-400 mr-2">
                           {s.speaker}:

@@ -21,7 +21,7 @@ export default defineConfig(() => {
           id: base,
           name: 'PolyGlot Studio Pro',
           short_name: 'PolyGlot',
-          description: 'Sprachlern-PWA für 8 Sprachen mit KI-Lektionen, hybrider Sprachausgabe, Polnisch-Labor, SM-2 Karteikarten und Offline-Trainern.',
+          description: 'Sprachlern-PWA für 11 Sprachen mit KI-Lektionen, hybrider Sprachausgabe, Polnisch- & Swahili-Labor, SM-2 Karteikarten und Offline-Trainern.',
           theme_color: '#4f46e5',
           background_color: '#f8fafc',
           display: 'standalone',

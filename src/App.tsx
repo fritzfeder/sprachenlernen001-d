@@ -15,6 +15,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButto
 import { PolishLabView } from './components/PolishLabView';
 import { PracticeView } from './components/PracticeView';
 import { SettingsView } from './components/SettingsView';
+import { SwahiliLabView } from './components/SwahiliLabView';
 import { DEMO_LESSON, parseLangEntry } from './data/languages';
 import { audioEngine, filterBrowserVoicesForLang } from './services/audio';
 import {
@@ -149,13 +150,17 @@ export default function App() {
   const { code: activeLangCode } = parseLangEntry(langEntry);
   const voices = filterBrowserVoicesForLang(allVoices, activeLangCode);
   const isPolish = activeLangCode === 'pl-PL';
+  const isSwahili = activeLangCode === 'sw-TZ';
 
-  // Auto-switch away from Polish Lab if language is changed away from Polish
+  // Auto-switch away from language-specific labs when switching languages
   useEffect(() => {
     if (!isPolish && activeTab === 'polish') {
       setActiveTab('learn');
     }
-  }, [isPolish, activeTab]);
+    if (!isSwahili && activeTab === 'swahili') {
+      setActiveTab('learn');
+    }
+  }, [isPolish, isSwahili, activeTab]);
 
   const handleUpdateSettings = (next: AppSettings) => {
     setSettings(next);
@@ -237,6 +242,7 @@ export default function App() {
         grammarCoach: parsed.grammarCoach || DEMO_LESSON.grammarCoach,
         verbConjugator: parsed.verbConjugator || DEMO_LESSON.verbConjugator,
         polishSpecial: parsed.polishSpecial || null,
+        swahiliSpecial: parsed.swahiliSpecial || null,
       };
       setLesson(newLesson);
       saveLessonToArchive(newLesson, true);
@@ -373,6 +379,7 @@ export default function App() {
     { id: 'learn', label: 'Lernen', icon: GraduationCap },
     { id: 'practice', label: 'Üben', icon: BookOpenCheck },
     ...(isPolish ? [{ id: 'polish' as const, label: 'Polnisch-Labor', icon: Languages }] : []),
+    ...(isSwahili ? [{ id: 'swahili' as const, label: 'Swahili-Labor', icon: Languages }] : []),
     { id: 'archive', label: 'Archiv', icon: Archive },
     { id: 'settings', label: 'Einstellungen', icon: Settings },
   ];
@@ -568,6 +575,13 @@ export default function App() {
 
         {activeTab === 'polish' && isPolish && (
           <PolishLabView
+            lesson={lesson}
+            onSpeakText={(t, c) => void handleSpeakText(t, c)}
+          />
+        )}
+
+        {activeTab === 'swahili' && isSwahili && (
+          <SwahiliLabView
             lesson={lesson}
             onSpeakText={(t, c) => void handleSpeakText(t, c)}
           />

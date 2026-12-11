@@ -1,7 +1,7 @@
 export type AudioProvider = 'browser' | 'google' | 'azure';
 export type FontScale = 'normal' | 'large' | 'xlarge';
 export type GoogleVoiceGender = 'NEUTRAL' | 'FEMALE' | 'MALE';
-export type AppTab = 'learn' | 'practice' | 'polish' | 'archive' | 'settings';
+export type AppTab = 'learn' | 'practice' | 'polish' | 'swahili' | 'archive' | 'settings';
 export type PracticeSubTab = 'flashcards' | 'cloze' | 'numbers';
 export type TenseKey = 'present' | 'past' | 'future';
 export type NumberMode = 'number' | 'time' | 'date' | 'price';
@@ -80,6 +80,27 @@ export interface PolishSpecialData {
   aspectPairs: PolishAspectPair[];
 }
 
+export interface SwahiliClassItem {
+  phrase: string;
+  className: string;
+  classIndex: number;
+  explanation: string;
+}
+
+export interface SwahiliTensePair {
+  verb: string;
+  meaningDe: string;
+  present: string;
+  past: string;
+  future: string;
+  negative: string;
+}
+
+export interface SwahiliSpecialData {
+  nounClassAnalysis: SwahiliClassItem[];
+  verbForms: SwahiliTensePair[];
+}
+
 export interface Lesson {
   langEntry: string;
   level: string;
@@ -90,6 +111,7 @@ export interface Lesson {
   grammarCoach: GrammarCoach;
   verbConjugator: VerbConjugator;
   polishSpecial?: PolishSpecialData | null;
+  swahiliSpecial?: SwahiliSpecialData | null;
 }
 
 export interface VocabCard {

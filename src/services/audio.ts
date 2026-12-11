@@ -42,6 +42,19 @@ export const AZURE_VOICES_BY_LANG: Record<string, VoiceOption[]> = {
     { id: 'fr-FR-DeniseNeural', label: 'Denise (Neural · weiblich)' },
     { id: 'fr-FR-HenriNeural', label: 'Henri (Neural · männlich)' },
   ],
+  'ar-SA': [
+    { id: 'ar-SA-ZariyahNeural', label: 'Zariyah (Neural · weiblich)' },
+    { id: 'ar-SA-HamedNeural', label: 'Hamed (Neural · männlich)' },
+  ],
+  'tr-TR': [
+    { id: 'tr-TR-EmelNeural', label: 'Emel (Neural · weiblich)' },
+    { id: 'tr-TR-AhmetNeural', label: 'Ahmet (Neural · männlich)' },
+  ],
+  'zh-CN': [
+    { id: 'zh-CN-XiaoxiaoNeural', label: 'Xiaoxiao (Neural · weiblich)' },
+    { id: 'zh-CN-YunxiNeural', label: 'Yunxi (Neural · männlich)' },
+    { id: 'zh-CN-XiaoyiNeural', label: 'Xiaoyi (Neural · weiblich)' },
+  ],
 };
 
 export function filterBrowserVoicesForLang(
@@ -193,7 +206,12 @@ class HybridAudioEngine {
       return;
     }
 
-    const gcLang = langCode === 'sw-TZ' ? 'sw-KE' : langCode;
+    const gcLangMap: Record<string, string> = {
+      'sw-TZ': 'sw-KE',
+      'ar-SA': 'ar-XA',
+      'zh-CN': 'cmn-CN',
+    };
+    const gcLang = gcLangMap[langCode] || langCode;
     const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(
       settings.gcTtsKey.trim()
     )}`;

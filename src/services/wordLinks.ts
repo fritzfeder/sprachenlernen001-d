@@ -5,8 +5,8 @@ export interface WordResearchLink {
   isCustom?: boolean;
 }
 
-const DEEPL_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr']);
-const DICTCC_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr']);
+const DEEPL_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr', 'ar', 'tr', 'zh']);
+const DICTCC_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr', 'tr']);
 
 export function buildSafeCustomWordUrl(template: string | undefined, word: string): string | null {
   const trimmed = (template || '').trim();
@@ -31,6 +31,7 @@ export function buildWordResearchLinks(
 
   const enc = encodeURIComponent(clean);
   const baseLang = (langCode.split('-').at(0) || 'en').toLowerCase();
+  const gTranslateSl = baseLang === 'zh' ? 'zh-CN' : baseLang;
   const links: WordResearchLink[] = [];
 
   const customUrl = buildSafeCustomWordUrl(customTemplate, clean);
@@ -46,7 +47,7 @@ export function buildWordResearchLinks(
   links.push({
     id: 'gtranslate',
     label: 'Google Übersetzer',
-    url: `https://translate.google.com/?sl=${encodeURIComponent(baseLang)}&tl=de&text=${enc}&op=translate`,
+    url: `https://translate.google.com/?sl=${encodeURIComponent(gTranslateSl)}&tl=de&text=${enc}&op=translate`,
   });
 
   if (DEEPL_SUPPORTED.has(baseLang)) {
