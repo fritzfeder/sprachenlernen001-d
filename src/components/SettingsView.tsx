@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Cloud,
   Eye,
   EyeOff,
   History,
@@ -21,6 +22,7 @@ import {
 import { AZURE_VOICES_BY_LANG } from '../services/audio';
 import type {
   AppSettings,
+  ConnectionMode,
   ConnectionState,
   CostStats,
   FontScale,
@@ -71,7 +73,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [showGemini, setShowGemini] = useState(false);
   const [showGc, setShowGc] = useState(false);
+  const [showWorkerToken, setShowWorkerToken] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+
+  const connectionMode: ConnectionMode =
+    settings.connectionMode === 'worker' ? 'worker' : 'local';
 
   const { latest: latestVersion, deployNumber, commitMessage, buildTimestamp } =
     APP_VERSION_INFO;
@@ -181,134 +187,242 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* API Keys & Audio Provider */}
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            API-Keys, Modelle &amp; Audio-Engine
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div>
-            <label
-              htmlFor="set-gemini-key"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
-            >
-              Google Gemini API-Key (lokal)
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="set-gemini-key"
-                type={showGemini ? 'text' : 'password'}
-                value={settings.geminiKey}
-                onChange={(e) =>
-                  onUpdateSettings({ ...settings, geminiKey: e.target.value })
-                }
-                placeholder="AIza..."
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                data-lpignore="true"
-                className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setShowGemini((s) => !s)}
-                aria-label="Gemini-Key anzeigen"
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 cursor-pointer"
-              >
-                {showGemini ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Verbindungsmodus, API-Keys &amp; Audio-Engine
+            </h2>
           </div>
 
-          <div>
-            <label
-              htmlFor="set-gc-key"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+          {/* Mode Toggle: Local Keys vs. Cloudflare Worker */}
+          <div
+            role="group"
+            aria-label="Verbindungsmodus wählen"
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateSettings({ ...settings, connectionMode: 'local' })
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                connectionMode === 'local'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/60'
+              }`}
             >
-              Google Cloud TTS Key (optional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="set-gc-key"
-                type={showGc ? 'text' : 'password'}
-                value={settings.gcTtsKey}
-                onChange={(e) =>
-                  onUpdateSettings({ ...settings, gcTtsKey: e.target.value })
-                }
-                placeholder="AIza..."
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                data-lpignore="true"
-                className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setShowGc((s) => !s)}
-                aria-label="Google TTS-Key anzeigen"
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 cursor-pointer"
-              >
-                {showGc ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="set-azure-key"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+              <KeyRound className="w-3.5 h-3.5" />
+              Eigene Keys lokal
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateSettings({ ...settings, connectionMode: 'worker' })
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                connectionMode === 'worker'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/60'
+              }`}
             >
-              Microsoft Azure TTS Key &amp; Region
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="set-azure-key"
-                type="password"
-                value={settings.azureTtsKey}
-                onChange={(e) =>
-                  onUpdateSettings({ ...settings, azureTtsKey: e.target.value })
-                }
-                placeholder="Azure Key"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                data-lpignore="true"
-                className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-              />
-              <input
-                type="text"
-                list="azureRegionsDatalist"
-                value={settings.azureRegion}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    ...settings,
-                    azureRegion: e.target.value.toLowerCase().replace(/\s+/g, ''),
-                    azureRegionMigrated: true,
-                  })
-                }
-                placeholder="germanywestcentral"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                className="w-44 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
-              />
-              <datalist id="azureRegionsDatalist">
-                <option value="germanywestcentral" />
-                <option value="westeurope" />
-                <option value="switzerlandnorth" />
-                <option value="northeurope" />
-                <option value="francecentral" />
-                <option value="eastus" />
-              </datalist>
-            </div>
+              <Cloud className="w-3.5 h-3.5" />
+              Cloudflare Worker
+            </button>
           </div>
         </div>
+
+        {connectionMode === 'worker' ? (
+          <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 space-y-3">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Im <strong>Cloudflare-Worker-Modus</strong> bleiben deine API-Keys für Gemini, Azure TTS und Google TTS sicher als Secrets auf deinem Worker. Freunde brauchen nur deine Worker-Adresse und dein gewähltes Freunde-Passwort.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="set-worker-url"
+                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+                >
+                  Cloudflare Worker URL
+                </label>
+                <input
+                  id="set-worker-url"
+                  type="url"
+                  value={settings.workerUrl || ''}
+                  onChange={(e) =>
+                    onUpdateSettings({ ...settings, workerUrl: e.target.value })
+                  }
+                  placeholder="https://polyglot-proxy.deinname.workers.dev"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="set-worker-token"
+                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+                >
+                  Freunde-Passwort (APP_TOKEN)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="set-worker-token"
+                    type={showWorkerToken ? 'text' : 'password'}
+                    value={settings.workerToken || ''}
+                    onChange={(e) =>
+                      onUpdateSettings({ ...settings, workerToken: e.target.value })
+                    }
+                    placeholder="Dein geheimes APP_TOKEN"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    data-lpignore="true"
+                    className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowWorkerToken((s) => !s)}
+                    aria-label="Freunde-Passwort anzeigen"
+                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 cursor-pointer"
+                  >
+                    {showWorkerToken ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="set-gemini-key"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+              >
+                Google Gemini API-Key (lokal)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="set-gemini-key"
+                  type={showGemini ? 'text' : 'password'}
+                  value={settings.geminiKey}
+                  onChange={(e) =>
+                    onUpdateSettings({ ...settings, geminiKey: e.target.value })
+                  }
+                  placeholder="AIza..."
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGemini((s) => !s)}
+                  aria-label="Gemini-Key anzeigen"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 cursor-pointer"
+                >
+                  {showGemini ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-gc-key"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+              >
+                Google Cloud TTS Key (optional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="set-gc-key"
+                  type={showGc ? 'text' : 'password'}
+                  value={settings.gcTtsKey}
+                  onChange={(e) =>
+                    onUpdateSettings({ ...settings, gcTtsKey: e.target.value })
+                  }
+                  placeholder="AIza..."
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGc((s) => !s)}
+                  aria-label="Google TTS-Key anzeigen"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 cursor-pointer"
+                >
+                  {showGc ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-azure-key"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
+              >
+                Microsoft Azure TTS Key &amp; Region
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="set-azure-key"
+                  type="password"
+                  value={settings.azureTtsKey}
+                  onChange={(e) =>
+                    onUpdateSettings({ ...settings, azureTtsKey: e.target.value })
+                  }
+                  placeholder="Azure Key"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  list="azureRegionsDatalist"
+                  value={settings.azureRegion}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      azureRegion: e.target.value.toLowerCase().replace(/\s+/g, ''),
+                      azureRegionMigrated: true,
+                    })
+                  }
+                  placeholder="germanywestcentral"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className="w-44 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
+                />
+                <datalist id="azureRegionsDatalist">
+                  <option value="germanywestcentral" />
+                  <option value="westeurope" />
+                  <option value="switzerlandnorth" />
+                  <option value="northeurope" />
+                  <option value="francecentral" />
+                  <option value="eastus" />
+                </datalist>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div>

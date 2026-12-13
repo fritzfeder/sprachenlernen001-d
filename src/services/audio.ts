@@ -130,7 +130,15 @@ class HybridAudioEngine {
     const clean = text.trim();
     if (!clean) return;
 
-    if (settings.audioProvider === 'google' && settings.gcTtsKey.trim()) {
+    const isWorker = settings.connectionMode === 'worker';
+    const hasWorker = Boolean(
+      isWorker && settings.workerUrl?.trim() && settings.workerToken?.trim()
+    );
+
+    if (
+      settings.audioProvider === 'google' &&
+      (hasWorker || (!isWorker && settings.gcTtsKey.trim()))
+    ) {
       try {
         await this.playGoogleCloud(clean, langCode, settings);
         return;
@@ -141,7 +149,10 @@ class HybridAudioEngine {
       }
     }
 
-    if (settings.audioProvider === 'azure' && settings.azureTtsKey.trim()) {
+    if (
+      settings.audioProvider === 'azure' &&
+      (hasWorker || (!isWorker && settings.azureTtsKey.trim()))
+    ) {
       try {
         await this.playAzure(clean, langCode, settings);
         return;
@@ -212,18 +223,38 @@ class HybridAudioEngine {
       'zh-CN': 'cmn-CN',
     };
     const gcLang = gcLangMap[langCode] || langCode;
-    const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(
-      settings.gcTtsKey.trim()
-    )}`;
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        input: { text },
-        voice: { languageCode: gcLang, ssmlGender: gender },
-        audioConfig: { audioEncoding: 'MP3', speakingRate: settings.rate || 1.0 },
-      }),
-    });
+    const isWorker = settings.connectionMode === 'worker';
+    const workerBase = (settings.workerUrl || '').trim().replace(/\/+$/, '');
+    const workerToken = (settings.workerToken || '').trim();
+
+    const resp = isWorker
+      ? await fetch(`${workerBase}/tts/google`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-App-Token': workerToken,
+          },
+          body: JSON.stringify({
+            text,
+            languageCode: gcLang,
+            ssmlGender: gender,
+            speakingRate: settings.rate || 1.0,
+          }),
+        })
+      : await fetch(
+          `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(
+            settings.gcTtsKey.trim()
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: { text },
+              voice: { languageCode: gcLang, ssmlGender: gender },
+              audioConfig: { audioEncoding: 'MP3', speakingRate: settings.rate || 1.0 },
+            }),
+          }
+        );
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     const binStr = atob(data.audioContent);
@@ -246,22 +277,38 @@ class HybridAudioEngine {
       return;
     }
 
-    const region = (settings.azureRegion || 'germanywestcentral').trim().toLowerCase();
-    const ssml = `<speak version="1.0" xml:lang="${langCode}"><voice name="${voiceName}">${escapeXml(
-      text
-    )}</voice></speak>`;
-    const url = `https://${encodeURIComponent(
-      region
-    )}.tts.speech.microsoft.com/cognitiveservices/v1`;
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': settings.azureTtsKey.trim(),
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-      },
-      body: ssml,
-    });
+    const isWorker = settings.connectionMode === 'worker';
+    const workerBase = (settings.workerUrl || '').trim().replace(/\/+$/, '');
+    const workerToken = (settings.workerToken || '').trim();
+
+    let resp: Response;
+    if (isWorker) {
+      resp = await fetch(`${workerBase}/tts/azure`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Token': workerToken,
+        },
+        body: JSON.stringify({ text, langCode, voiceName }),
+      });
+    } else {
+      const region = (settings.azureRegion || 'germanywestcentral').trim().toLowerCase();
+      const ssml = `<speak version="1.0" xml:lang="${langCode}"><voice name="${voiceName}">${escapeXml(
+        text
+      )}</voice></speak>`;
+      const url = `https://${encodeURIComponent(
+        region
+      )}.tts.speech.microsoft.com/cognitiveservices/v1`;
+      resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': settings.azureTtsKey.trim(),
+          'Content-Type': 'application/ssml+xml',
+          'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        },
+        body: ssml,
+      });
+    }
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const blobUrl = URL.createObjectURL(await resp.blob());
     this.cache.set(key, blobUrl);

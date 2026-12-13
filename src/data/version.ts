@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 6,
+    version: '1.6.0',
+    date: '2026-12-13',
+    summary:
+      'Cloudflare-Worker-Modus unter Einstellungen ergänzt (sichere Proxy-Anbindung für Gemini, Azure TTS & Google TTS mit Freunde-Passwort).',
+  },
+  {
     build: 5,
     version: '1.5.0',
     date: '2026-12-11',

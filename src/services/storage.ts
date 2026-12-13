@@ -16,6 +16,9 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  connectionMode: 'local',
+  workerUrl: '',
+  workerToken: '',
   geminiKey: '',
   gcTtsKey: '',
   azureTtsKey: '',
@@ -64,6 +67,9 @@ export function loadSettings(): AppSettings {
   const merged: AppSettings = {
     ...DEFAULT_SETTINGS,
     ...saved,
+    connectionMode: saved.connectionMode === 'worker' ? 'worker' : 'local',
+    workerUrl: saved.workerUrl || '',
+    workerToken: saved.workerToken || '',
     browserVoices: saved.browserVoices || {},
     azureVoices: saved.azureVoices || {},
     gcGender: saved.gcGender || 'NEUTRAL',

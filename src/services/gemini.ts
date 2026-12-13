@@ -42,10 +42,29 @@ export function computeUsageCost(
   return { promptTokens, outputTokens, callCost };
 }
 
-export async function fetchAvailableGeminiModels(apiKey: string): Promise<string[]> {
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
-  );
+export function normalizeWorkerUrl(url?: string): string {
+  return (url || '').trim().replace(/\/+$/, '');
+}
+
+export async function fetchAvailableGeminiModels(settings: AppSettings): Promise<string[]> {
+  const isWorker = settings.connectionMode === 'worker';
+  let resp: Response;
+  if (isWorker) {
+    const baseUrl = normalizeWorkerUrl(settings.workerUrl);
+    const token = (settings.workerToken || '').trim();
+    if (!baseUrl || !token) {
+      throw new Error('Bitte Worker-URL und Freunde-Passwort (APP_TOKEN) eintragen.');
+    }
+    resp = await fetch(`${baseUrl}/gemini/models`, {
+      headers: { 'X-App-Token': token },
+    });
+  } else {
+    resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+        settings.geminiKey.trim()
+      )}`
+    );
+  }
   if (!resp.ok) {
     throw new Error(`HTTP ${resp.status}`);
   }
@@ -75,8 +94,18 @@ export async function callGeminiJson<T>(
   usedModel: string;
   usage: { promptTokens: number; outputTokens: number; callCost: number };
 }> {
+  const isWorker = settings.connectionMode === 'worker';
+  const workerBase = normalizeWorkerUrl(settings.workerUrl);
+  const workerToken = (settings.workerToken || '').trim();
   const apiKey = settings.geminiKey.trim();
-  if (!apiKey) {
+
+  if (isWorker) {
+    if (!workerBase || !workerToken) {
+      throw new Error(
+        'Bitte zuerst Worker-URL und Freunde-Passwort (APP_TOKEN) in den Einstellungen hinterlegen.'
+      );
+    }
+  } else if (!apiKey) {
     throw new Error('Bitte zuerst einen Google Gemini API-Key in den Einstellungen hinterlegen.');
   }
 
@@ -93,21 +122,37 @@ export async function callGeminiJson<T>(
 
   let lastError: Error | null = null;
   for (const modelId of candidates) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      modelId
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const payload = {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: promptText }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
+    };
 
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [{ text: promptText }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    const resp = isWorker
+      ? await fetch(`${workerBase}/gemini/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-App-Token': workerToken,
+          },
+          body: JSON.stringify({ model: modelId, payload }),
+        })
+      : await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            modelId
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }
+        );
+
+    if (resp.status === 401 && isWorker) {
+      throw new Error('Freunde-Passwort (APP_TOKEN) wurde vom Cloudflare Worker abgelehnt (401).');
+    }
 
     if (resp.status === 429 || resp.status === 404) {
       lastError = new Error(`Modell ${modelId}: HTTP ${resp.status}`);
@@ -280,6 +325,89 @@ export async function testAllConnections(settings: AppSettings): Promise<{
   google: ConnectionState;
   azure: ConnectionState;
 }> {
+  if (settings.connectionMode === 'worker') {
+    const workerBase = normalizeWorkerUrl(settings.workerUrl);
+    const workerToken = (settings.workerToken || '').trim();
+    if (!workerBase || !workerToken) {
+      const missing: ConnectionState = {
+        level: 'warn',
+        title: 'Cloudflare Worker · Nicht konfiguriert',
+        detail: 'Worker-URL und Freunde-Passwort (APP_TOKEN) eintragen',
+      };
+      return { gemini: missing, google: missing, azure: missing };
+    }
+
+    try {
+      const r = await fetch(`${workerBase}/health`, {
+        headers: { 'X-App-Token': workerToken },
+      });
+      if (r.status === 401) {
+        const errAuth: ConnectionState = {
+          level: 'err',
+          title: 'Cloudflare Worker · Zugriff verweigert (401)',
+          detail: 'Freunde-Passwort (APP_TOKEN) stimmt nicht überein',
+        };
+        return { gemini: errAuth, google: errAuth, azure: errAuth };
+      }
+      if (!r.ok) {
+        const errHttp: ConnectionState = {
+          level: 'err',
+          title: `Cloudflare Worker · Fehler (${r.status})`,
+          detail: 'Worker-URL und Deployment prüfen',
+        };
+        return { gemini: errHttp, google: errHttp, azure: errHttp };
+      }
+      const health = (await r.json()) as {
+        gemini?: boolean;
+        googleTts?: boolean;
+        azureTts?: boolean;
+        azureRegion?: string;
+      };
+      return {
+        gemini: health.gemini
+          ? {
+              level: 'ok',
+              title: 'Gemini API · Über Worker aktiv',
+              detail: 'Secret GEMINI_API_KEY im Worker hinterlegt',
+            }
+          : {
+              level: 'warn',
+              title: 'Gemini API · Fehlt im Worker',
+              detail: 'Secret GEMINI_API_KEY bei Cloudflare ergänzen',
+            },
+        google: health.googleTts
+          ? {
+              level: 'ok',
+              title: 'Google Cloud TTS · Über Worker aktiv',
+              detail: 'Secret GC_TTS_KEY im Worker hinterlegt',
+            }
+          : {
+              level: 'warn',
+              title: 'Google Cloud TTS · Optional',
+              detail: 'Kein GC_TTS_KEY im Worker hinterlegt',
+            },
+        azure: health.azureTts
+          ? {
+              level: 'ok',
+              title: 'Microsoft Azure TTS · Über Worker aktiv',
+              detail: `Region ${health.azureRegion || 'germanywestcentral'} aktiv`,
+            }
+          : {
+              level: 'warn',
+              title: 'Microsoft Azure TTS · Fehlt im Worker',
+              detail: 'Secret AZURE_TTS_KEY bei Cloudflare ergänzen',
+            },
+      };
+    } catch (e) {
+      const netErr: ConnectionState = {
+        level: 'err',
+        title: 'Cloudflare Worker · Netzwerkfehler',
+        detail: e instanceof Error ? e.message : 'Worker nicht erreichbar',
+      };
+      return { gemini: netErr, google: netErr, azure: netErr };
+    }
+  }
+
   const gKey = settings.geminiKey.trim();
   const gcKey = settings.gcTtsKey.trim();
   const azKey = settings.azureTtsKey.trim();

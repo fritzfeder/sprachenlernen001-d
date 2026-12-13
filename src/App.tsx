@@ -173,14 +173,15 @@ export default function App() {
       geminiKey: '',
       gcTtsKey: '',
       azureTtsKey: '',
+      workerToken: '',
     };
     handleUpdateSettings(cleared);
     setConnections({
-      gemini: { level: 'warn', title: 'Gemini API · Offline / Kein Key', detail: 'Key lokal entfernt' },
-      google: { level: 'warn', title: 'Google Cloud TTS · Offline / Kein Key', detail: 'Key lokal entfernt' },
-      azure: { level: 'warn', title: 'Microsoft Azure TTS · Offline / Kein Key', detail: 'Key lokal entfernt' },
+      gemini: { level: 'warn', title: 'Gemini API · Offline / Kein Key', detail: 'Zugangsdaten lokal entfernt' },
+      google: { level: 'warn', title: 'Google Cloud TTS · Offline / Kein Key', detail: 'Zugangsdaten lokal entfernt' },
+      azure: { level: 'warn', title: 'Microsoft Azure TTS · Offline / Kein Key', detail: 'Zugangsdaten lokal entfernt' },
     });
-    showToast('Alle API-Keys aus diesem Gerät gelöscht.');
+    showToast('Alle Keys und Passwörter von diesem Gerät gelöscht.');
   };
 
   const recordUsage = (
@@ -457,7 +458,15 @@ export default function App() {
           <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span>{parseLangEntry(langEntry).name}</span>
             <span aria-hidden="true">·</span>
-            <span>{settings.geminiKey ? 'Gemini-Key aktiv' : 'Offline-Demo-Modus'}</span>
+            <span>
+              {settings.connectionMode === 'worker'
+                ? settings.workerUrl?.trim() && settings.workerToken?.trim()
+                  ? 'Cloudflare Worker aktiv'
+                  : 'Worker einrichten'
+                : settings.geminiKey
+                ? 'Gemini-Key aktiv'
+                : 'Offline-Demo-Modus'}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{vocab.length} Vokabeln</span>
           </div>
@@ -621,13 +630,18 @@ export default function App() {
             activeLangCode={activeLangCode}
             liveModels={liveModels}
             onFetchModels={async () => {
-              if (!settings.geminiKey.trim()) {
+              const isWorker = settings.connectionMode === 'worker';
+              if (isWorker && (!settings.workerUrl?.trim() || !settings.workerToken?.trim())) {
+                showToast('Bitte zuerst Worker-URL und Freunde-Passwort (APP_TOKEN) eingeben.');
+                return;
+              }
+              if (!isWorker && !settings.geminiKey.trim()) {
                 showToast('Bitte zuerst einen Gemini API-Key eingeben.');
                 return;
               }
               setIsFetchingModels(true);
               try {
-                const models = await fetchAvailableGeminiModels(settings.geminiKey.trim());
+                const models = await fetchAvailableGeminiModels(settings);
                 setLiveModels(models);
                 showToast(`${models.length} Gemini-Modelle geladen.`);
               } catch (err) {

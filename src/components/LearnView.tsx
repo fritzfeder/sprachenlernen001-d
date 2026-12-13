@@ -135,7 +135,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const azureVoiceOptions = AZURE_VOICES_BY_LANG[lessonLangCode] || [];
   const activeAzureVoice =
     settings.azureVoices?.[lessonLangCode] || azureVoiceOptions.at(0)?.id || '';
-  const hasCloudTts = Boolean(settings.gcTtsKey.trim() || settings.azureTtsKey.trim());
+  const isWorkerMode = settings.connectionMode === 'worker';
+  const hasWorkerReady = Boolean(
+    isWorkerMode && settings.workerUrl?.trim() && settings.workerToken?.trim()
+  );
+  const hasGoogleTts = isWorkerMode ? hasWorkerReady : Boolean(settings.gcTtsKey.trim());
+  const hasAzureTts = isWorkerMode ? hasWorkerReady : Boolean(settings.azureTtsKey.trim());
+  const hasCloudTts = hasGoogleTts || hasAzureTts;
 
   const handleWordClick = (sentenceIdx: number, rawToken: string, sentenceText: string) => {
     const clean = rawToken.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -437,12 +443,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
                   >
                     <option value="browser">Browser</option>
-                    {settings.gcTtsKey.trim() && <option value="google">Google TTS</option>}
-                    {settings.azureTtsKey.trim() && <option value="azure">Azure TTS</option>}
+                    {hasGoogleTts && <option value="google">Google TTS</option>}
+                    {hasAzureTts && <option value="azure">Azure TTS</option>}
                   </select>
                 )}
 
-                {settings.audioProvider === 'azure' && settings.azureTtsKey.trim() ? (
+                {settings.audioProvider === 'azure' && hasAzureTts ? (
                   <select
                     aria-label="Azure-Stimme wechseln"
                     value={activeAzureVoice}
@@ -463,7 +469,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       </option>
                     ))}
                   </select>
-                ) : settings.audioProvider === 'google' && settings.gcTtsKey.trim() ? (
+                ) : settings.audioProvider === 'google' && hasGoogleTts ? (
                   <select
                     aria-label="Google-Stimme wechseln"
                     value={settings.gcGender || 'NEUTRAL'}

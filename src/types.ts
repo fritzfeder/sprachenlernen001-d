@@ -1,4 +1,5 @@
 export type AudioProvider = 'browser' | 'google' | 'azure';
+export type ConnectionMode = 'local' | 'worker';
 export type FontScale = 'normal' | 'large' | 'xlarge';
 export type GoogleVoiceGender = 'NEUTRAL' | 'FEMALE' | 'MALE';
 export type AppTab = 'learn' | 'practice' | 'polish' | 'swahili' | 'archive' | 'settings';
@@ -134,6 +135,9 @@ export interface ArchiveEntry {
 }
 
 export interface AppSettings {
+  connectionMode?: ConnectionMode;
+  workerUrl?: string;
+  workerToken?: string;
   geminiKey: string;
   gcTtsKey: string;
   azureTtsKey: string;
