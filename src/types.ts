@@ -174,6 +174,8 @@ export interface WordLookupResult {
   baseForm: string;
   translation: string;
   partOfSpeech: string;
+  ipa?: string;
+  pronunciationDe?: string;
   grammarNote: string;
 }
 

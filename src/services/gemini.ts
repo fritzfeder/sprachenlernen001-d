@@ -43,7 +43,12 @@ export function computeUsageCost(
 }
 
 export function normalizeWorkerUrl(url?: string): string {
-  return (url || '').trim().replace(/\/+$/, '');
+  let clean = (url || '').trim().replace(/\/+$/, '');
+  if (!clean) return '';
+  if (!/^https?:\/\//i.test(clean)) {
+    clean = `https://${clean}`;
+  }
+  return clean.replace(/\/(health|gemini\/.*|tts\/.*)$/i, '').replace(/\/+$/, '');
 }
 
 export async function fetchAvailableGeminiModels(settings: AppSettings): Promise<string[]> {
@@ -309,12 +314,15 @@ export async function lookupWordInSentence(
   const { name: langName, code: langCode } = parseLangEntry(langEntry);
   const sys = 'Du bist ein kompaktes Wörterbuch. Gib ausschließlich valides JSON ohne Markdown zurück.';
   const prompt = `Erkläre das Wort "${word}" im Kontext dieses ${langName}-Satzes (${langCode}): "${sentence}".
+Gib außerdem sowohl die exakte Lautschrift nach IPA als auch eine leicht lesbare deutsche Laienlautschrift (Aussprachehilfe für deutschsprachige Lernende, mit betonter Silbe in GROSSBUCHSTABEN) an.
 Schema:
 {
   "word": "${word}",
   "baseForm": "Grundform/Infinitiv",
   "translation": "Kontextpassende deutsche Übersetzung",
   "partOfSpeech": "Wortart auf Deutsch",
+  "ipa": "Lautschrift nach IPA, z. B. /.../",
+  "pronunciationDe": "Deutsche Laienlautschrift (Aussprachehilfe)",
   "grammarNote": "Kurzer Grammatikhinweis (z. B. Fall/Zeit/Aspekt)"
 }`;
   return callGeminiJson<WordLookupResult>(settings, liveModels, prompt, sys);
@@ -402,7 +410,7 @@ export async function testAllConnections(settings: AppSettings): Promise<{
       const netErr: ConnectionState = {
         level: 'err',
         title: 'Cloudflare Worker · Netzwerkfehler',
-        detail: e instanceof Error ? e.message : 'Worker nicht erreichbar',
+        detail: `${e instanceof Error ? e.message : 'Worker nicht erreichbar'} → ${workerBase}/health`,
       };
       return { gemini: netErr, google: netErr, azure: netErr };
     }

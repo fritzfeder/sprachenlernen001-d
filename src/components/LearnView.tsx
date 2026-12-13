@@ -659,13 +659,37 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       )}
 
                       {selectedWord.aiResult && (
-                        <div className="text-base text-slate-700 dark:text-slate-200 space-y-1">
+                        <div className="text-base text-slate-700 dark:text-slate-200 space-y-2">
                           <div>
                             <strong>{selectedWord.aiResult.translation}</strong>{' '}
                             <span className="text-sm text-slate-500 dark:text-slate-400">
                               (Grundform: {selectedWord.aiResult.baseForm})
                             </span>
                           </div>
+                          {(selectedWord.aiResult.pronunciationDe || selectedWord.aiResult.ipa) && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-2.5 text-sm">
+                              {selectedWord.aiResult.pronunciationDe && (
+                                <div>
+                                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 block">
+                                    Aussprachehilfe (Laienlautschrift)
+                                  </span>
+                                  <span className="font-semibold text-teal-700 dark:text-teal-300">
+                                    {selectedWord.aiResult.pronunciationDe}
+                                  </span>
+                                </div>
+                              )}
+                              {selectedWord.aiResult.ipa && (
+                                <div>
+                                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 block">
+                                    IPA-Lautschrift
+                                  </span>
+                                  <span className="font-mono text-indigo-700 dark:text-indigo-300">
+                                    {selectedWord.aiResult.ipa}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="text-sm text-slate-600 dark:text-slate-400">
                             {selectedWord.aiResult.grammarNote}
                           </div>

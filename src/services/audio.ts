@@ -1,4 +1,5 @@
 import type { AppSettings } from '../types';
+import { normalizeWorkerUrl } from './gemini';
 
 export interface VoiceOption {
   id: string;
@@ -224,7 +225,7 @@ class HybridAudioEngine {
     };
     const gcLang = gcLangMap[langCode] || langCode;
     const isWorker = settings.connectionMode === 'worker';
-    const workerBase = (settings.workerUrl || '').trim().replace(/\/+$/, '');
+    const workerBase = normalizeWorkerUrl(settings.workerUrl);
     const workerToken = (settings.workerToken || '').trim();
 
     const resp = isWorker
@@ -278,7 +279,7 @@ class HybridAudioEngine {
     }
 
     const isWorker = settings.connectionMode === 'worker';
-    const workerBase = (settings.workerUrl || '').trim().replace(/\/+$/, '');
+    const workerBase = normalizeWorkerUrl(settings.workerUrl);
     const workerToken = (settings.workerToken || '').trim();
 
     let resp: Response;

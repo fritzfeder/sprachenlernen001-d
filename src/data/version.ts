@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 7,
+    version: '1.7.0',
+    date: '2026-12-13',
+    summary:
+      'KI-Wörterbuch im Wort-Kontextmenü zeigt jetzt zusätzlich deutsche Laienlautschrift (Aussprachehilfe) und IPA-Lautschrift an.',
+  },
+  {
     build: 6,
     version: '1.6.0',
     date: '2026-12-13',
