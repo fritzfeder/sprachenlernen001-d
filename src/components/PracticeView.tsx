@@ -91,10 +91,27 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     };
   }, [langMenuOpen]);
 
-  // Cloze state
+  // Cloze state (classic input)
   const [clozeSeed, setClozeSeed] = useState(1);
   const [clozeAnswers, setClozeAnswers] = useState<Record<number, string>>({});
   const [clozeChecked, setClozeChecked] = useState(false);
+
+  // Interactive Word-Bank Cloze state (tap-to-fill)
+  const [wbSeed, setWbSeed] = useState(1);
+  const [wbGapStrategy, setWbGapStrategy] = useState<'vocab' | 'random'>('vocab');
+  const [wbWithDistractors, setWbWithDistractors] = useState(true);
+  const [wbShowDeHints, setWbShowDeHints] = useState(false);
+  const [wbPlacements, setWbPlacements] = useState<
+    Record<number, { chipId: number; word: string }>
+  >({});
+  const [wbActiveGap, setWbActiveGap] = useState<number | null>(0);
+  const [wbChecked, setWbChecked] = useState(false);
+
+  useEffect(() => {
+    setWbPlacements({});
+    setWbChecked(false);
+    setWbActiveGap(0);
+  }, [lesson]);
 
   // Number trainer state
   const [numMode, setNumMode] = useState<NumberMode>('number');
@@ -200,6 +217,157 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     const wordBank = [...maskedWords].sort(() => Math.random() - 0.5);
     return { items, wordBank };
   }, [lesson, clozeSeed, lessonLangCode]);
+
+  // Interactive Word-Bank Cloze generation (0 Tokens)
+  const wbData = useMemo(() => {
+    void wbSeed;
+    const minLen = lessonLangCode.toLowerCase().startsWith('zh') ? 1 : 3;
+    const allLessonVocabWords = (lesson.sentences || [])
+      .flatMap((s) => (s.vocab || []).map((v) => v.word.trim()))
+      .filter(Boolean);
+
+    const maskedWords: string[] = [];
+    const poolCandidates: string[] = [];
+
+    const items = (lesson.sentences || []).map((s) => {
+      const tokens = tokenizeSentence(s.plTxt, lessonLangCode).filter((tok) => !/^\s+$/.test(tok));
+      const cleanTokens = tokens.map((tok, i) => ({
+        tok,
+        clean: tok.replace(/[.,!?;:„"()«»‚‘’“”–—，。！？、]/g, ''),
+        i,
+      }));
+      const eligible = cleanTokens.filter((x) => x.clean.length >= minLen);
+      eligible.forEach((x) => poolCandidates.push(x.clean));
+
+      if (eligible.length === 0) {
+        return {
+          tokens,
+          targetIdx: -1,
+          solution: '',
+          deTxt: s.deTxt || '',
+          fullText: s.plTxt,
+        };
+      }
+
+      let pick = eligible.at(Math.floor(Math.random() * eligible.length))!;
+      if (wbGapStrategy === 'vocab') {
+        const sentenceVocab = [
+          ...(s.vocab || []).map((v) => v.word.trim()),
+          ...allLessonVocabWords,
+        ].filter(Boolean);
+
+        const vocabMatches = eligible.filter((cand) => {
+          const cLow = cand.clean.toLowerCase();
+          return sentenceVocab.some((vw) => {
+            const vLow = vw.replace(/[.,!?;:„"()«»，。！？、]/g, '').toLowerCase();
+            if (!vLow) return false;
+            if (cLow === vLow) return true;
+            const stemLen = Math.max(3, Math.floor(vLow.length * 0.7));
+            return (
+              vLow.length >= 4 &&
+              cLow.length >= 4 &&
+              (cLow.startsWith(vLow.slice(0, stemLen)) ||
+                vLow.startsWith(cLow.slice(0, stemLen)))
+            );
+          });
+        });
+
+        if (vocabMatches.length > 0) {
+          pick = vocabMatches.at(Math.floor(Math.random() * vocabMatches.length))!;
+        }
+      }
+
+      maskedWords.push(pick.clean);
+      return {
+        tokens,
+        targetIdx: pick.i,
+        solution: pick.clean,
+        deTxt: s.deTxt || '',
+        fullText: s.plTxt,
+      };
+    });
+
+    const bankWords = [...maskedWords];
+    if (wbWithDistractors && maskedWords.length > 0) {
+      const usedLower = new Set(maskedWords.map((w) => w.toLowerCase()));
+      const distractorPool = Array.from(
+        new Set(
+          [...allLessonVocabWords, ...poolCandidates]
+            .map((w) => w.replace(/[.,!?;:„"()«»‚‘’“”–—，。！？、]/g, '').trim())
+            .filter((w) => w.length >= minLen && !usedLower.has(w.toLowerCase()))
+        )
+      ).sort(() => Math.random() - 0.5);
+
+      bankWords.push(...distractorPool.slice(0, Math.min(3, distractorPool.length)));
+    }
+
+    const chips = bankWords
+      .map((word, idx) => ({ chipId: idx, word }))
+      .sort(() => Math.random() - 0.5);
+
+    return { items, chips };
+  }, [lesson, wbSeed, wbGapStrategy, wbWithDistractors, lessonLangCode]);
+
+  const wbUsedChipIds = useMemo(
+    () => new Set(Object.values(wbPlacements).map((p) => p.chipId)),
+    [wbPlacements]
+  );
+
+  const findNextEmptyGap = (
+    currentPlacements: Record<number, { chipId: number; word: string }>,
+    afterGapIdx?: number
+  ): number | null => {
+    const gapIndices = wbData.items
+      .map((it, idx) => (it.targetIdx !== -1 ? idx : -1))
+      .filter((idx) => idx !== -1);
+    if (gapIndices.length === 0) return null;
+    if (afterGapIdx !== undefined) {
+      const nextAfter = gapIndices.find((idx) => idx > afterGapIdx && !currentPlacements[idx]);
+      if (nextAfter !== undefined) return nextAfter;
+    }
+    const firstEmpty = gapIndices.find((idx) => !currentPlacements[idx]);
+    return firstEmpty ?? null;
+  };
+
+  const handleSelectWbChip = (chip: { chipId: number; word: string }) => {
+    if (wbUsedChipIds.has(chip.chipId)) return;
+    let targetGap = wbActiveGap;
+    if (
+      targetGap === null ||
+      wbData.items.at(targetGap)?.targetIdx === -1 ||
+      wbPlacements[targetGap]
+    ) {
+      targetGap = findNextEmptyGap(wbPlacements);
+    }
+    if (targetGap === null) return;
+
+    const nextPlacements = {
+      ...wbPlacements,
+      [targetGap]: chip,
+    };
+    setWbPlacements(nextPlacements);
+    setWbChecked(false);
+    setWbActiveGap(findNextEmptyGap(nextPlacements, targetGap));
+  };
+
+  const handleClickWbGap = (gapIdx: number) => {
+    if (wbPlacements[gapIdx]) {
+      const next = { ...wbPlacements };
+      delete next[gapIdx];
+      setWbPlacements(next);
+      setWbChecked(false);
+      setWbActiveGap(gapIdx);
+      return;
+    }
+    setWbActiveGap((prev) => (prev === gapIdx ? null : gapIdx));
+  };
+
+  const resetWordBankCloze = (bumpSeed = false) => {
+    if (bumpSeed) setWbSeed((s) => s + 1);
+    setWbPlacements({});
+    setWbChecked(false);
+    setWbActiveGap(0);
+  };
 
   // Number trainer output
   const numResult = useMemo(() => {
@@ -789,8 +957,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         </div>
       )}
 
-      {/* Sub-tab 2: Offline Cloze Trainer */}
+      {/* Sub-tab 2: Offline Cloze Trainers */}
       {subTab === 'cloze' && (
+        <div className="space-y-6">
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -896,6 +1065,252 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             })}
           </div>
         </section>
+
+        {/* New Interactive Tap-to-Fill Word-Bank Cloze Trainer */}
+        <section className="rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Interaktiver Lückentext mit Antipp-Wortbank (0 Tokens)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Tippe ein Wort aus der Wortbank an, um die markierte Lücke zu füllen – oder tippe eine gefüllte Lücke an, um das Wort wieder herauszunehmen.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setWbChecked(true)}
+                className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Antworten prüfen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: Record<number, { chipId: number; word: string }> = {};
+                  const claimed = new Set<number>();
+                  wbData.items.forEach((it, idx) => {
+                    if (!it.solution) return;
+                    const match = wbData.chips.find(
+                      (c) =>
+                        !claimed.has(c.chipId) &&
+                        c.word.toLowerCase() === it.solution.toLowerCase()
+                    );
+                    if (match) {
+                      claimed.add(match.chipId);
+                      next[idx] = match;
+                    } else {
+                      next[idx] = { chipId: -1 - idx, word: it.solution };
+                    }
+                  });
+                  setWbPlacements(next);
+                  setWbActiveGap(null);
+                  setWbChecked(true);
+                }}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Lösung zeigen
+              </button>
+              <button
+                type="button"
+                onClick={() => resetWordBankCloze(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Neue Lücken
+              </button>
+            </div>
+          </div>
+
+          {/* Options Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWbGapStrategy('vocab');
+                    resetWordBankCloze(true);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                    wbGapStrategy === 'vocab'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  Schlüsselvokabeln
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWbGapStrategy('random');
+                    resetWordBankCloze(true);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                    wbGapStrategy === 'random'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  Zufällige Wörter
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setWbWithDistractors((prev) => !prev);
+                  resetWordBankCloze(true);
+                }}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                  wbWithDistractors
+                    ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {wbWithDistractors ? 'Mit Ablenkern (aktiv)' : 'Ohne Ablenker'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWbShowDeHints((prev) => !prev)}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                  wbShowDeHints
+                    ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {wbShowDeHints ? 'Deutscher Tipp: An' : 'Deutscher Tipp: Aus'}
+              </button>
+            </div>
+
+            {wbChecked && (
+              <div className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                Auswertung:{' '}
+                {
+                  wbData.items.filter(
+                    (it, idx) =>
+                      it.solution &&
+                      (wbPlacements[idx]?.word || '').trim().toLowerCase() ===
+                        it.solution.toLowerCase()
+                  ).length
+                }{' '}
+                von {wbData.items.filter((it) => Boolean(it.solution)).length} richtig
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Word Bank Chips */}
+          <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/60 dark:bg-indigo-950/25 p-3.5 space-y-2">
+            <div className="text-xs font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+              Wortbank zum Antippen ({wbData.chips.length - wbUsedChipIds.size} übrig)
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {wbData.chips.map((chip) => {
+                const used = wbUsedChipIds.has(chip.chipId);
+                return (
+                  <button
+                    key={chip.chipId}
+                    type="button"
+                    disabled={used}
+                    onClick={() => handleSelectWbChip(chip)}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all ${
+                      used
+                        ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/40 text-slate-400 dark:text-slate-600 line-through cursor-default'
+                        : 'border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 shadow-2xs cursor-pointer'
+                    }`}
+                  >
+                    {chip.word}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Interactive Sentences */}
+          <div className="space-y-3">
+            {wbData.items.map((item, sIdx) => {
+              const placed = wbPlacements[sIdx];
+              const expected = item.solution.toLowerCase();
+              const isCorrect =
+                wbChecked &&
+                Boolean(expected) &&
+                (placed?.word || '').trim().toLowerCase() === expected;
+              const isWrong =
+                wbChecked &&
+                Boolean(expected) &&
+                (placed?.word || '').trim().toLowerCase() !== expected;
+              const isActive = wbActiveGap === sIdx;
+              const rtl = isRtlLang(lessonLangCode);
+
+              return (
+                <div
+                  key={sIdx}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 p-4 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      dir={rtl ? 'rtl' : 'ltr'}
+                      className={`flex-1 flex flex-wrap items-center gap-1.5 text-base leading-relaxed ${
+                        rtl ? 'text-right' : 'text-left'
+                      }`}
+                    >
+                      {item.tokens.map((tok, tIdx) => {
+                        if (tIdx !== item.targetIdx) {
+                          return <span key={tIdx}>{tok}</span>;
+                        }
+                        const punct = tok.match(/[.,!?;:،。！？]+$/)?.at(0) || '';
+                        return (
+                          <span key={tIdx} className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleClickWbGap(sIdx)}
+                              aria-label={`Wortbank-Lücke ${sIdx + 1}`}
+                              className={`min-w-[96px] rounded-lg border-2 px-3 py-1 text-sm font-semibold transition-colors cursor-pointer ${
+                                isCorrect
+                                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
+                                  : isWrong
+                                  ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
+                                  : placed
+                                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200'
+                                  : isActive
+                                  ? 'border-indigo-600 bg-white dark:bg-slate-900 text-indigo-500 ring-2 ring-indigo-300 dark:ring-indigo-800'
+                                  : 'border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-400'
+                              }`}
+                            >
+                              {placed ? placed.word : '_____'}
+                            </button>
+                            {isWrong && item.solution && (
+                              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                ({item.solution})
+                              </span>
+                            )}
+                            {punct && <span>{punct}</span>}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void onSpeakText(item.fullText, lessonLangCode)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      Hören
+                    </button>
+                  </div>
+                  {wbShowDeHints && item.deTxt && (
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      Hinweis: {item.deTxt}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        </div>
       )}
 
       {/* Sub-tab 3: Offline Number, Time & Price Trainer */}

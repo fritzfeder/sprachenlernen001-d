@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 10,
+    version: '1.9.0',
+    date: '2026-12-13',
+    summary:
+      'Interaktiven Lückentext mit Antipp-Wortbank (inkl. Schlüsselvokabel-Modus, Ablenkern und deutschem Tipp) unter Üben → Lückentext ergänzt.',
+  },
+  {
     build: 9,
     version: '1.8.1',
     date: '2026-12-13',
