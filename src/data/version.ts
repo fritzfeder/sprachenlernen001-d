@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 9,
+    version: '1.8.1',
+    date: '2026-12-13',
+    summary:
+      'Sprach-Auswahlmenü im Spaced-Repetition Trainer öffnet jetzt mittig als responsives Fenster (kein Abschneiden am iPad-Rand mehr).',
+  },
+  {
     build: 8,
     version: '1.8.0',
     date: '2026-12-13',

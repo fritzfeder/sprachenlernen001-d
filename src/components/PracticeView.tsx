@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   Check,
@@ -13,6 +13,7 @@ import {
   Trash2,
   Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   SUPPORTED_LANGUAGES,
@@ -73,7 +74,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   // Empty array = "Alle Sprachen"
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
   const [newTarget, setNewTarget] = useState('');
   const [newDe, setNewDe] = useState('');
@@ -82,18 +82,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   useEffect(() => {
     if (!langMenuOpen) return undefined;
-    const handleOutside = (e: MouseEvent) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
-    };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLangMenuOpen(false);
     };
-    document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [langMenuOpen]);
@@ -339,44 +332,63 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   Spaced-Repetition Trainer (SM-2)
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Multi-Language Selector Menu */}
-                  <div className="relative" ref={langMenuRef}>
-                    <button
-                      type="button"
-                      onClick={() => setLangMenuOpen((open) => !open)}
-                      aria-expanded={langMenuOpen}
-                      aria-haspopup="true"
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        !isAllLangs
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <Filter className="w-3.5 h-3.5" />
-                      <span>{langSelectionLabel}</span>
-                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
-                    </button>
+                  {/* Multi-Language Selector Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setLangMenuOpen(true)}
+                    aria-expanded={langMenuOpen}
+                    aria-haspopup="dialog"
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      !isAllLangs
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Filter className="w-3.5 h-3.5" />
+                    <span>{langSelectionLabel}</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
 
-                    {langMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg z-30 p-3 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-                          <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  {langMenuOpen && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Sprachen für Karteikarten auswählen"
+                      onClick={() => setLangMenuOpen(false)}
+                      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] p-4"
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                             Sprachen für Karteikarten
                           </span>
-                          <button
-                            type="button"
-                            onClick={selectAllLanguages}
-                            className={`rounded-md px-2 py-1 text-xs font-semibold cursor-pointer ${
-                              isAllLangs
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                            }`}
-                          >
-                            Alle ({vocab.length})
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={selectAllLanguages}
+                              className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                                isAllLangs
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                              }`}
+                            >
+                              Alle ({vocab.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLangMenuOpen(false)}
+                              aria-label="Sprachauswahl schließen"
+                              className="rounded-lg border border-slate-200 dark:border-slate-700 p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="max-h-64 overflow-y-auto space-y-1 pr-1">
+                        <div className="overflow-y-auto space-y-1 pr-1 flex-1 min-h-0">
                           {SUPPORTED_LANGUAGES.map((entry) => {
                             const parsed = parseLangEntry(entry);
                             const checked = selectedLangs.includes(entry);
@@ -384,11 +396,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             return (
                               <div
                                 key={entry}
-                                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                                className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                               >
-                                <label className="flex items-center gap-2.5 flex-1 cursor-pointer text-sm text-slate-800 dark:text-slate-200">
+                                <label className="flex items-center gap-3 flex-1 cursor-pointer text-sm text-slate-800 dark:text-slate-200">
                                   <span
-                                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                                    className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
                                       checked || isAllLangs
                                         ? checked
                                           ? 'border-indigo-600 bg-indigo-600 text-white'
@@ -396,7 +408,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                                         : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950'
                                     }`}
                                   >
-                                    {(checked || isAllLangs) && <Check className="w-3 h-3" />}
+                                    {(checked || isAllLangs) && <Check className="w-3.5 h-3.5" />}
                                   </span>
                                   <input
                                     type="checkbox"
@@ -406,14 +418,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                                   />
                                   <span className="truncate">{parsed.name}</span>
                                 </label>
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center gap-2 shrink-0">
                                   <span className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
                                     {count}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => selectSingleLanguage(entry)}
-                                    className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                    className="rounded-md bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
                                   >
                                     Nur
                                   </button>
@@ -423,7 +435,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           })}
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
                           <span className="text-xs text-slate-500 dark:text-slate-400">
                             {isAllLangs
                               ? 'Alle Sprachen aktiv'
@@ -432,14 +444,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setLangMenuOpen(false)}
-                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 text-xs font-semibold cursor-pointer"
+                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
                           >
                             Fertig
                           </button>
                         </div>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   <button
                     type="button"
