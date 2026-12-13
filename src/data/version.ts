@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 8,
+    version: '1.8.0',
+    date: '2026-12-13',
+    summary:
+      'Direktlink zu Reverso Context (inkl. erkannter Ausgangssprache und angetipptem Wort) im Wort-Kontextmenü ergänzt.',
+  },
+  {
     build: 7,
     version: '1.7.0',
     date: '2026-12-13',

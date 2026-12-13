@@ -7,6 +7,17 @@ export interface WordResearchLink {
 
 const DEEPL_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr', 'ar', 'tr', 'zh']);
 const DICTCC_SUPPORTED = new Set(['pl', 'en', 'it', 'ro', 'es', 'fr', 'tr']);
+const REVERSO_LANG_SLUGS: Record<string, string> = {
+  pl: 'polish',
+  en: 'english',
+  it: 'italian',
+  ro: 'romanian',
+  es: 'spanish',
+  fr: 'french',
+  ar: 'arabic',
+  tr: 'turkish',
+  zh: 'chinese',
+};
 
 export function buildSafeCustomWordUrl(template: string | undefined, word: string): string | null {
   const trimmed = (template || '').trim();
@@ -63,6 +74,15 @@ export function buildWordResearchLinks(
       id: 'dictcc',
       label: 'dict.cc',
       url: `https://${encodeURIComponent(baseLang)}-de.dict.cc/?s=${enc}`,
+    });
+  }
+
+  const reversoSlug = REVERSO_LANG_SLUGS[baseLang];
+  if (reversoSlug) {
+    links.push({
+      id: 'reverso',
+      label: 'Reverso Context',
+      url: `https://context.reverso.net/translation/${reversoSlug}-german/${enc}`,
     });
   }
 
