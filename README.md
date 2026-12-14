@@ -2,7 +2,7 @@
 
 **Eigenständige Sprachlern-Webapp & PWA für 11 Sprachen** – mit KI-gestützten Lektionen, interaktivem Wort-Kontextmenü samt Grammatik-Analyse (Deklination & Konjugation), hybrider Sprachausgabe, Spaced-Repetition-Karteikarten (SM-2), Lückentext-Trainern, Offline-Zahlen-Trainer sowie Spezial-Laboren für Polnisch und Swahili.
 
-> Aktuelle Version: **v1.10.1** (Build #12) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
+> Aktuelle Version: **v1.11.0** (Build #13) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
 
 ---
 
@@ -43,10 +43,14 @@
 - **Flexible Lektionserstellung:** Generiert Dialoge, Artikel oder Kurztexte zu frei wählbaren Themen oder Schnellstart-Szenarien (z. B. *Im Café bestellen*, *Beim Arzt*, *Hotel Check-in*) für die Sprachniveaus **A1 bis C2**.
 - **Interaktives Wort-Kontextmenü:** Jedes Wort im Text lässt sich antippen:
   - **KI-Wörterbuch:** Erklärt das Wort direkt im Satzkontext inklusive Grundform, Wortart, Übersetzung sowie **deutscher Laienlautschrift (Aussprachehilfe)** und **IPA-Lautschrift**.
-  - **Deklination / Konjugation:** Öffnet direkt neben DeepL und dict.cc ein eigenes Grammatik-Fenster mit automatischer Wortart-Erkennung (oder manueller Umschaltung zwischen **Nomen**, **Verb** und **Adjektiv**):
+  - **Deklination / Konjugation:** Öffnet direkt neben DeepL und dict.cc ein eigenes Grammatik-Fenster mit automatischer Wortart-Erkennung (oder manueller Umschaltung zwischen **Nomen**, **Verb**, **Adjektiv**, **Pronomen**, **Präposition**, **Zahlwort** und **Adverb**):
     - *Nomen:* Alle Fälle in männlich, weiblich und Mehrzahl inkl. Beispielsätzen und Lautwechseln.
     - *Verb:* Gegenwart, Vergangenheit (männlich/weiblich), Zukunft, alle Personen sowie vollendete/unvollendete Aspektpartner.
     - *Adjektiv:* Alle 7 Fälle (bzw. sprachspezifische Formen) für männlich, weiblich, sächlich und Mehrzahl plus Steigerungsformen.
+    - *Pronomen:* Alle Fälle inklusive betonter/unbetonter Kurz- und Langformen mit Beispielsätzen.
+    - *Präposition:* Verlangte Fälle, Bedeutungsunterschiede je nach Fall sowie Formvarianten (z. B. `w/we`, `z/ze`, Verschmelzungen).
+    - *Zahlwort:* Deklination nach Geschlechtern und Fällen plus Regel, in welchem Fall das nachfolgende Substantiv steht.
+    - *Adverb:* Bildung aus dem Adjektiv, Steigerungsformen und klare Abgrenzung zum Adjektiv.
     - Jede Form und jeder Beispielsatz im Fenster ist per Klick direkt anhörbar.
   - **Web-Recherche & Weiterleitung:** Direktlinks zu **DeepL**, **dict.cc**, **Reverso Context** (mit übergebener Zielsprache), **Google Übersetzer**, **Wiktionary**, Web-Suche sowie einer frei konfigurierbaren eigenen Webapp-URL (`{word}`-Platzhalter).
 - **Lese- & Komfortfunktionen:** Ein-/ausblendbare deutsche Übersetzung, drei Schriftgrößen (*Normal*, *Groß*, *Sehr groß*) sowie **Satz-für-Satz- und Gesamt-Vorlesen** mit Pause/Fortsetzen.

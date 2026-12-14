@@ -351,11 +351,23 @@ export async function analyzeWordInflectionWithGemini(
       ? 'Behandle das Wort als VERB (Infinitiv ermitteln): Konjugiere das Verb (inklusive vollendetem und unvollendetem Aspektpartner, sofern in der Sprache vorhanden) in Gegenwart, Vergangenheit (getrennt nach männlich und weiblich, sofern in der Sprache unterschieden) und Zukunft. Erstelle dafür übersichtliche Tabellen mit allen Personen sowie wichtige Besonderheiten (Lautwechsel, Stammänderungen, Rektion).'
       : params.kind === 'adjective'
       ? 'Behandle das Wort als ADJEKTIV (Grundform ermitteln): Dekliniere das Adjektiv in allen 7 Fällen (bzw. allen Fällen/Formen der Sprache) – jeweils für männlich, weiblich, sächlich und Mehrzahl – und gib unbedingt die Steigerungsformen (Positiv, Komparativ, Superlativ) sowie Lautwechsel und Besonderheiten an.'
-      : `Bestimme anhand des Satzes selbst, ob "${params.word}" ein NOMEN, VERB oder ADJEKTIV (oder eine sonstige Wortart) ist, und wende exakt die passende Regel an:
+      : params.kind === 'pronoun'
+      ? 'Behandle das Wort als PRONOMEN (Grundform ermitteln, z. B. Personal-, Possessiv-, Demonstrativ-, Reflexiv- oder Relativpronomen): Dekliniere das Pronomen in allen Fällen der Sprache – inklusive eventueller Kurz- und Langformen (betont vs. unbetont, nach Präposition vs. ohne Präposition) sowie Geschlecht/Plural, falls zutreffend. Gib anschauliche Beispielsätze und Besonderheiten an.'
+      : params.kind === 'preposition'
+      ? 'Behandle das Wort als PRÄPOSITION: Erkläre die Präposition ausführlich. Welche Fälle verlangt sie? Wie ändert sich je nach Fall die Bedeutung (z. B. Ort vs. Richtung, Zeit, Mittel)? Und wann oder wie verändert sich das Wort selbst (z. B. eingeschobenes -e wie w/we oder z/ze, Elision, Verschmelzung mit Artikeln)? Erstelle eine übersichtliche Tabelle (Fall, Frage/Bedeutung, Formvariante, Beispiel) sowie Beispielsätze.'
+      : params.kind === 'numeral'
+      ? 'Behandle das Wort als ZAHLWORT (Kardinal-, Ordinal- oder Sammelzahlwort): Dekliniere das Zahlwort für alle Geschlechter (inkl. männlich belebt/unbelebt/Personalform sofern in der Sprache vorhanden) und alle Fälle der Sprache. Erkläre außerdem präzise in einer eigenen Tabelle bzw. Übersicht, in welchem Fall (und Numerus) das nachfolgende Substantiv stehen muss (mit konkreten Beispielen und Ausnahmen).'
+      : params.kind === 'adverb'
+      ? 'Behandle das Wort als ADVERB: Erkläre das Adverb ausführlich. Wie wird es aus dem zugehörigen Adjektiv gebildet (inkl. Bildungsregeln und Unregelmäßigkeiten), wie lauten die Steigerungsformen (Positiv, Komparativ, Superlativ), und wie grenzt es sich im Gebrauch klar vom Adjektiv ab? Erstelle dazu strukturierte Tabellen (Bildung, Steigerung, Vergleich Adverb vs. Adjektiv mit Kontrastbeispielen) sowie Beispielsätze.'
+      : `Bestimme anhand des Satzes selbst die genaue Wortart von "${params.word}" (Nomen, Verb, Adjektiv, Pronomen, Präposition, Zahlwort, Adverb oder sonstige) und wende exakt die passende Regel an:
 - Falls NOMEN: Dekliniere in allen Fällen der Sprache (z. B. im Polnischen alle 7 Fälle) – jeweils männliche Form, weibliche Form (sofern vorhanden/Gegenstück) und Mehrzahl, inkl. Lautwechsel und Besonderheiten.
 - Falls VERB: Konjugiere (inkl. vollendetem/unvollendetem Partner, sofern in der Sprache vorhanden) in Gegenwart, Vergangenheit (inkl. männlich/weiblich, sofern unterschieden) und Zukunft als Tabellen mit allen Personen plus Besonderheiten.
 - Falls ADJEKTIV: Dekliniere in allen 7 Fällen (bzw. allen Fällen der Sprache) für männlich, weiblich, sächlich und Mehrzahl plus alle Steigerungsformen (Positiv, Komparativ, Superlativ) und Besonderheiten.
-- Falls sonstige Wortart (z. B. Pronomen/Präposition/Adverb): Erstelle eine hilfreiche Übersichtstabelle zu Gebrauch/Fällen und Besonderheiten.`;
+- Falls PRONOMEN: Dekliniere das Pronomen in allen Fällen – inklusive eventueller Kurz- und Langformen (betont/unbetont, nach Präposition) und Geschlecht/Plural, plus Beispielsätze.
+- Falls PRÄPOSITION: Erkläre, welche Fälle sie verlangt, wie sich dadurch die Bedeutung ändert, und wann/wie sich die Präposition selbst verändert (z. B. w/we, z/ze, Verschmelzung), inkl. Übersichtstabelle und Beispielen.
+- Falls ZAHLWORT: Dekliniere das Zahlwort für alle Geschlechter und Fälle und erkläre genau, in welchem Fall das nachfolgende Substantiv stehen muss (mit Beispielen).
+- Falls ADVERB: Erkläre Bildung aus dem Adjektiv, alle Steigerungsformen (Positiv, Komparativ, Superlativ) und die klare Abgrenzung zum Adjektiv (mit Kontrastbeispielen).
+- Falls sonstige Wortart (z. B. Konjunktion/Partikel): Erstelle eine hilfreiche Übersichtstabelle zu Gebrauch/Funktion, Beispielsätzen und Besonderheiten.`;
 
   const prompt = `Analysiere das Wort "${params.word}" in der Sprache ${langName} (${langCode}).
 Kontextsatz: "${params.sentence}"
@@ -367,13 +379,13 @@ Gib exakt dieses JSON-Schema zurück:
 {
   "word": "${params.word}",
   "baseForm": "Grundform / Infinitiv / Nominativ Singular",
-  "detectedKind": "noun | verb | adjective | other",
-  "partOfSpeechLabel": "z. B. Nomen (Maskulinum) oder Verb (imperfektiv) oder Adjektiv",
+  "detectedKind": "noun | verb | adjective | pronoun | preposition | numeral | adverb | other",
+  "partOfSpeechLabel": "z. B. Nomen (Maskulinum), Verb (imperfektiv), Adjektiv, Pronomen, Präposition, Zahlwort oder Adverb",
   "translation": "Treffende deutsche Übersetzung",
-  "aspectOrComparison": "Bei Verben: Aspektpartner (z. B. unvollendet / vollendet) · Bei Adjektiven: Steigerungsformen (Positiv – Komparativ – Superlativ) · Bei Nomen: Genus/Stamm-Hinweis oder leer",
+  "aspectOrComparison": "Bei Verben: Aspektpartner · Bei Adjektiven/Adverbien: Steigerungsformen (Positiv – Komparativ – Superlativ) & Ursprungsadjektiv · Bei Pronomen: Typ & Kurz-/Langformen · Bei Präpositionen: Verlangte Fälle & Formvarianten · Bei Zahlwörtern: Fall des nachfolgenden Substantivs · Bei Nomen: Genus/Stamm-Hinweis",
   "tables": [
     {
-      "title": "Tabellentitel (z. B. Deklination in allen Fällen oder Gegenwart / Vergangenheit / Zukunft)",
+      "title": "Tabellentitel",
       "columns": ["Spalte 1", "Spalte 2", "..."],
       "rows": [
         ["Wert 1", "Wert 2", "..."]
@@ -384,12 +396,12 @@ Gib exakt dieses JSON-Schema zurück:
     {
       "target": "Authentischer Beispielsatz in der Zielsprache",
       "de": "Deutsche Übersetzung",
-      "note": "Kurzer Hinweis zu Fall/Zeit/Steigerung im Beispiel"
+      "note": "Kurzer Grammatik-Hinweis zum Beispiel"
     }
   ],
   "peculiarities": [
-    "Wichtige Grammatik-Besonderheit oder Lautwechsel 1",
-    "Wichtige Grammatik-Besonderheit oder Lautwechsel 2"
+    "Wichtige Grammatik-Besonderheit, Formwechsel oder Lautwechsel 1",
+    "Wichtige Grammatik-Besonderheit, Formwechsel oder Lautwechsel 2"
   ]
 }
 Achte darauf, dass jede Zeile in "rows" exakt so viele Elemente hat wie "columns", und liefere mindestens 3 Beispielsätze.`;

@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 13,
+    version: '1.11.0',
+    date: '2026-12-14',
+    summary:
+      'Grammatik-Fenster „Deklination / Konjugation“ um Pronomen (inkl. Kurz-/Langformen), Präpositionen (Fälle, Bedeutung & Formwechsel), Zahlwörter (inkl. Substantiv-Fall) und Adverbien (Bildung, Steigerung & Abgrenzung) erweitert.',
+  },
+  {
     build: 12,
     version: '1.10.1',
     date: '2026-12-14',

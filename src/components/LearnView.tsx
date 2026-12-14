@@ -1283,9 +1283,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 {(
                   [
                     ['auto', 'Auto-Erkennung'],
-                    ['noun', 'Nomen (Fälle & Plural)'],
-                    ['verb', 'Verb (Zeiten & Aspekt)'],
-                    ['adjective', 'Adjektiv (7 Fälle & Steigerung)'],
+                    ['noun', 'Nomen'],
+                    ['verb', 'Verb'],
+                    ['adjective', 'Adjektiv'],
+                    ['pronoun', 'Pronomen'],
+                    ['preposition', 'Präposition'],
+                    ['numeral', 'Zahlwort'],
+                    ['adverb', 'Adverb'],
                   ] as Array<[InflectionKind, string]>
                 ).map(([kindKey, label]) => {
                   const active = inflectionModal.kind === kindKey;
@@ -1320,10 +1324,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <div className="py-12 text-center space-y-2">
                   <Sparkles className="w-7 h-7 text-indigo-600 dark:text-indigo-400 mx-auto animate-pulse" />
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Erstelle Deklinations-/Konjugationstabelle für „{inflectionModal.word}“...
+                    Erstelle Grammatik- &amp; Formenanalyse für „{inflectionModal.word}“...
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Inklusive Fällen, Geschlecht/Mehrzahl, Beispielsätzen und Lautwechseln
+                    Inklusive Fällen, Zeiten, Kurz-/Langformen, Steigerung, Beispielsätzen und Besonderheiten
                   </p>
                 </div>
               )}
@@ -1344,6 +1348,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                           ? 'Aspektpartner / Verbinfo:'
                           : inflectionModal.result.detectedKind === 'adjective'
                           ? 'Steigerungsformen:'
+                          : inflectionModal.result.detectedKind === 'adverb'
+                          ? 'Bildung & Steigerung:'
+                          : inflectionModal.result.detectedKind === 'pronoun'
+                          ? 'Pronomen-Info (Kurz-/Langformen):'
+                          : inflectionModal.result.detectedKind === 'preposition'
+                          ? 'Fälle & Formvarianten:'
+                          : inflectionModal.result.detectedKind === 'numeral'
+                          ? 'Fall des Substantivs & Zahlwortinfo:'
                           : 'Grammatik-Info:'}
                       </span>
                       <span>{inflectionModal.result.aspectOrComparison}</span>

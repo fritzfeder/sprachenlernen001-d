@@ -179,7 +179,15 @@ export interface WordLookupResult {
   grammarNote: string;
 }
 
-export type InflectionKind = 'auto' | 'noun' | 'verb' | 'adjective';
+export type InflectionKind =
+  | 'auto'
+  | 'noun'
+  | 'verb'
+  | 'adjective'
+  | 'pronoun'
+  | 'preposition'
+  | 'numeral'
+  | 'adverb';
 
 export interface WordInflectionTable {
   title: string;
@@ -196,7 +204,15 @@ export interface WordInflectionExample {
 export interface WordInflectionResult {
   word: string;
   baseForm: string;
-  detectedKind: 'noun' | 'verb' | 'adjective' | 'other';
+  detectedKind:
+    | 'noun'
+    | 'verb'
+    | 'adjective'
+    | 'pronoun'
+    | 'preposition'
+    | 'numeral'
+    | 'adverb'
+    | 'other';
   partOfSpeechLabel: string;
   translation: string;
   aspectOrComparison?: string;
