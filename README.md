@@ -2,7 +2,7 @@
 
 **Eigenständige Sprachlern-Webapp & PWA für 11 Sprachen** – mit KI-gestützten Lektionen, interaktivem Wort-Kontextmenü samt Grammatik-Analyse (Deklination & Konjugation), hybrider Sprachausgabe, Spaced-Repetition-Karteikarten (SM-2), Lückentext-Trainern, Offline-Zahlen-Trainer sowie Spezial-Laboren für Polnisch und Swahili.
 
-> Aktuelle Version: **v1.10.0** (Build #11) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
+> Aktuelle Version: **v1.10.1** (Build #12) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
 
 ---
 

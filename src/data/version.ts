@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 12,
+    version: '1.10.1',
+    date: '2026-12-14',
+    summary:
+      'Einstellungen für Apple Passwörter / iPad-Schlüsselbund optimiert: Worker-URL, APP_TOKEN und die lokalen API-Keys unterstützen jetzt das direkte Ausfüllen über den Passwortmanager.',
+  },
+  {
     build: 11,
     version: '1.10.0',
     date: '2026-12-14',

@@ -237,7 +237,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Im <strong>Cloudflare-Worker-Modus</strong> bleiben deine API-Keys für Gemini, Azure TTS und Google TTS sicher als Secrets auf deinem Worker. Freunde brauchen nur deine Worker-Adresse und dein gewähltes Freunde-Passwort.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onTestConnections();
+              }}
+              autoComplete="on"
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
               <div>
                 <label
                   htmlFor="set-worker-url"
@@ -247,13 +254,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </label>
                 <input
                   id="set-worker-url"
-                  type="url"
+                  name="username"
+                  type="text"
+                  inputMode="url"
                   value={settings.workerUrl || ''}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, workerUrl: e.target.value })
                   }
                   placeholder="https://polyglot-proxy.deinname.workers.dev"
-                  autoComplete="off"
+                  autoComplete="username"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
@@ -271,17 +280,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="flex gap-2">
                   <input
                     id="set-worker-token"
+                    name="password"
                     type={showWorkerToken ? 'text' : 'password'}
                     value={settings.workerToken || ''}
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, workerToken: e.target.value })
                     }
                     placeholder="Dein geheimes APP_TOKEN"
-                    autoComplete="off"
+                    autoComplete="current-password"
                     autoCorrect="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    data-lpignore="true"
                     className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                   />
                   <button
@@ -298,11 +307,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 </div>
               </div>
-            </div>
+            </form>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div>
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              autoComplete="on"
+            >
               <label
                 htmlFor="set-gemini-key"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
@@ -312,17 +324,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex gap-2">
                 <input
                   id="set-gemini-key"
+                  name="gemini-api-key"
                   type={showGemini ? 'text' : 'password'}
                   value={settings.geminiKey}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, geminiKey: e.target.value })
                   }
                   placeholder="AIza..."
-                  autoComplete="off"
+                  autoComplete="current-password"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  data-lpignore="true"
                   className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                 />
                 <button
@@ -334,9 +346,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {showGemini ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
+            </form>
 
-            <div>
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              autoComplete="on"
+            >
               <label
                 htmlFor="set-gc-key"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
@@ -346,17 +361,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex gap-2">
                 <input
                   id="set-gc-key"
+                  name="google-tts-key"
                   type={showGc ? 'text' : 'password'}
                   value={settings.gcTtsKey}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, gcTtsKey: e.target.value })
                   }
                   placeholder="AIza..."
-                  autoComplete="off"
+                  autoComplete="current-password"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  data-lpignore="true"
                   className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                 />
                 <button
@@ -368,9 +383,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {showGc ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
+            </form>
 
-            <div>
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              autoComplete="on"
+            >
               <label
                 htmlFor="set-azure-key"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"
@@ -380,17 +398,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex gap-2">
                 <input
                   id="set-azure-key"
+                  name="azure-tts-key"
                   type="password"
                   value={settings.azureTtsKey}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, azureTtsKey: e.target.value })
                   }
                   placeholder="Azure Key"
-                  autoComplete="off"
+                  autoComplete="current-password"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  data-lpignore="true"
                   className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                 />
                 <input
@@ -420,7 +438,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <option value="eastus" />
                 </datalist>
               </div>
-            </div>
+            </form>
           </div>
         )}
 
