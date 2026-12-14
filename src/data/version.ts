@@ -11,6 +11,20 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 15,
+    version: '1.13.0',
+    date: '2026-12-14',
+    summary:
+      'Swahili-Labor um einen Spickzettel (Nominalklassen-Erklärung, Personen-Vorsilben & Besitzstämme zum Anhören), einen interaktiven Satz-Grundbaukasten und ein eigenes Notizfeld erweitert.',
+  },
+  {
+    build: 14,
+    version: '1.12.0',
+    date: '2026-12-14',
+    summary:
+      'Direkter Lesegeschwindigkeits-Regler (Tempo) sowie neuer „Dauerschleife (∞)“-Button direkt neben „Alles vorlesen“ für endlos wiederholtes Anhören des Textes.',
+  },
+  {
     build: 13,
     version: '1.11.0',
     date: '2026-12-14',

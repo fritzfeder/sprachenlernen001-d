@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   BookOpenCheck,
@@ -83,7 +83,21 @@ export default function App() {
   // Audio UI states
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [isLooping, setIsLooping] = useState(false);
+  const [loopRound, setLoopRound] = useState(0);
   const [allVoices, setAllVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const settingsRef = useRef(settings);
+  const lessonRef = useRef(lesson);
+  const loopActiveRef = useRef(false);
+  const playRunIdRef = useRef(0);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    lessonRef.current = lesson;
+  }, [lesson]);
 
   // Models & Connections
   const [liveModels, setLiveModels] = useState<string[]>([]);
@@ -166,6 +180,10 @@ export default function App() {
 
   const handleUpdateSettings = (next: AppSettings) => {
     setSettings(next);
+    settingsRef.current = next;
+    if (next.rate !== settings.rate) {
+      audioEngine.setLivePlaybackRate(next.rate);
+    }
     saveJson(STORAGE_KEYS.settings, next);
   };
 
@@ -217,7 +235,18 @@ export default function App() {
     if (!silent) showToast('Lektion im Archiv gespeichert (0 Tokens).');
   };
 
+  const stopAllAudio = useCallback(() => {
+    playRunIdRef.current += 1;
+    loopActiveRef.current = false;
+    audioEngine.stop();
+    setSpeakingIdx(null);
+    setIsPaused(false);
+    setIsLooping(false);
+    setLoopRound(0);
+  }, []);
+
   const handleGenerateLesson = async () => {
+    stopAllAudio();
     setActiveTab('learn');
     setIsGenerating(true);
     setStatusMessage({
@@ -323,24 +352,86 @@ export default function App() {
     langCode?: string,
     sentenceIndex?: number
   ) => {
-    const code = langCode || parseLangEntry(lesson.langEntry).code;
+    const code = langCode || parseLangEntry(lessonRef.current.langEntry).code;
     if (sentenceIndex !== undefined) setSpeakingIdx(sentenceIndex);
     setIsPaused(false);
-    await audioEngine.speak(text, code, settings, showToast);
+    await audioEngine.speak(text, code, settingsRef.current, showToast);
     if (sentenceIndex !== undefined) setSpeakingIdx(null);
   };
 
-  const handlePlayAll = async () => {
+  const runPlayAll = async (loop: boolean) => {
+    const sentences = lessonRef.current.sentences || [];
+    if (sentences.length === 0) return;
+
+    playRunIdRef.current += 1;
+    const runId = playRunIdRef.current;
+
     audioEngine.stop();
-    const code = parseLangEntry(lesson.langEntry).code;
     audioEngine.queueActive = true;
-    for (let i = 0; i < lesson.sentences.length; i += 1) {
-      if (!audioEngine.queueActive) break;
-      setSpeakingIdx(i);
-      await audioEngine.speak(lesson.sentences.at(i)?.plTxt || '', code, settings, showToast);
+    loopActiveRef.current = loop;
+    setIsPaused(false);
+    setIsLooping(loop);
+    setLoopRound(loop ? 1 : 0);
+
+    let round = 1;
+    do {
+      if (loopActiveRef.current) {
+        setLoopRound(round);
+      }
+      const currentSentences = lessonRef.current.sentences || [];
+      const code = parseLangEntry(lessonRef.current.langEntry).code;
+
+      for (let i = 0; i < currentSentences.length; i += 1) {
+        if (!audioEngine.queueActive || playRunIdRef.current !== runId) break;
+        setSpeakingIdx(i);
+        await audioEngine.speak(
+          currentSentences.at(i)?.plTxt || '',
+          code,
+          settingsRef.current,
+          showToast
+        );
+      }
+
+      if (
+        !loopActiveRef.current ||
+        !audioEngine.queueActive ||
+        playRunIdRef.current !== runId
+      ) {
+        break;
+      }
+
+      round += 1;
+      await new Promise((r) => setTimeout(r, 650));
+    } while (
+      loopActiveRef.current &&
+      audioEngine.queueActive &&
+      playRunIdRef.current === runId
+    );
+
+    if (playRunIdRef.current === runId) {
+      audioEngine.queueActive = false;
+      loopActiveRef.current = false;
+      setSpeakingIdx(null);
+      setIsPaused(false);
+      setIsLooping(false);
+      setLoopRound(0);
     }
-    audioEngine.queueActive = false;
-    setSpeakingIdx(null);
+  };
+
+  const handleToggleLoopAll = () => {
+    if (audioEngine.queueActive) {
+      const nextLoop = !loopActiveRef.current;
+      loopActiveRef.current = nextLoop;
+      setIsLooping(nextLoop);
+      if (nextLoop) {
+        setLoopRound((r) => (r > 0 ? r : 1));
+        showToast('Dauerschleife aktiviert – Text wird fortlaufend wiederholt.');
+      } else {
+        showToast('Dauerschleife beendet nach diesem Durchgang.');
+      }
+      return;
+    }
+    void runPlayAll(true);
   };
 
   const handleAddVocab = (
@@ -557,6 +648,7 @@ export default function App() {
             statusMessage={statusMessage}
             onGenerateLesson={() => void handleGenerateLesson()}
             onLoadDemo={() => {
+              stopAllAudio();
               setLesson(structuredClone(DEMO_LESSON));
               setLangEntry(DEMO_LESSON.langEntry);
               setLevel(DEMO_LESSON.level);
@@ -569,13 +661,12 @@ export default function App() {
             onToggleTranslation={() => setShowTranslation((s) => !s)}
             speakingIdx={speakingIdx}
             isPaused={isPaused}
-            onPlayAll={() => void handlePlayAll()}
+            isLooping={isLooping}
+            loopRound={loopRound}
+            onPlayAll={() => void runPlayAll(false)}
+            onToggleLoopAll={handleToggleLoopAll}
             onPauseToggle={() => setIsPaused(audioEngine.togglePause(settings.audioProvider))}
-            onStopAudio={() => {
-              audioEngine.stop();
-              setSpeakingIdx(null);
-              setIsPaused(false);
-            }}
+            onStopAudio={stopAllAudio}
             onSpeakText={handleSpeakText}
             onSaveArchiveManual={() => saveLessonToArchive(lesson, false)}
             onAddVocab={handleAddVocab}
@@ -622,6 +713,7 @@ export default function App() {
           <ArchiveView
             archive={archive}
             onLoadLesson={(entry) => {
+              stopAllAudio();
               setLesson(structuredClone(entry.lesson));
               setLangEntry(entry.lesson.langEntry);
               setLevel(entry.lesson.level || 'B1');

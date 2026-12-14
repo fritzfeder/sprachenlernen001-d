@@ -7,9 +7,11 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Gauge,
   Pause,
   Play,
   Plus,
+  Repeat,
   Search,
   Share2,
   Sparkles,
@@ -58,7 +60,10 @@ interface LearnViewProps {
   onToggleTranslation: () => void;
   speakingIdx: number | null;
   isPaused: boolean;
+  isLooping: boolean;
+  loopRound: number;
   onPlayAll: () => void;
+  onToggleLoopAll: () => void;
   onPauseToggle: () => void;
   onStopAudio: () => void;
   onSpeakText: (text: string, langCode?: string, sentenceIndex?: number) => void;
@@ -98,7 +103,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onToggleTranslation,
   speakingIdx,
   isPaused,
+  isLooping,
+  loopRound,
   onPlayAll,
+  onToggleLoopAll,
   onPauseToggle,
   onStopAudio,
   onSpeakText,
@@ -491,36 +499,107 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </button>
           </div>
 
-          {/* Audio, Voice Switcher & Translation Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onPlayAll}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <Play className="w-4 h-4" />
-                Alles vorlesen
-              </button>
-              <button
-                type="button"
-                onClick={onPauseToggle}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <Pause className="w-4 h-4" />
-                {isPaused ? 'Weiter' : 'Pause'}
-              </button>
-              <button
-                type="button"
-                onClick={onStopAudio}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <Square className="w-4 h-4" />
-                Stopp
-              </button>
+          {/* Audio, Loop, Speed, Voice Switcher & Translation Controls */}
+          <div className="rounded-xl bg-slate-100/80 dark:bg-slate-800/70 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onPlayAll}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Play className="w-4 h-4" />
+                  Alles vorlesen
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleLoopAll}
+                  aria-pressed={isLooping}
+                  title={
+                    isLooping
+                      ? 'Dauerschleife nach diesem Durchgang beenden'
+                      : 'Ganzen Text immer wieder vorlesen (Endlosschleife)'
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                    isLooping
+                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60'
+                  }`}
+                >
+                  <Repeat
+                    className={`w-4 h-4 ${isLooping ? 'animate-[spin_4s_linear_infinite]' : ''}`}
+                  />
+                  {isLooping ? `Schleife · #${loopRound || 1}` : 'Dauerschleife (∞)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onPauseToggle}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Pause className="w-4 h-4" />
+                  {isPaused ? 'Weiter' : 'Pause'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onStopAudio}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Square className="w-4 h-4" />
+                  Stopp
+                </button>
+              </div>
 
-              {/* Quick Voice Switcher right next to Alles vorlesen */}
-              <div className="flex flex-wrap items-center gap-1.5 pl-0.5">
+              <button
+                type="button"
+                onClick={onToggleTranslation}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {showTranslation ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showTranslation ? 'Deutsch ausblenden' : 'Deutsch einblenden'}
+              </button>
+            </div>
+
+            {/* Inline Speed Slider + Quick Voice Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-[230px]">
+                <label
+                  htmlFor="learn-speech-rate"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                >
+                  <Gauge className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  Tempo:
+                  <span className="font-mono-tabular text-teal-700 dark:text-teal-300 w-11">
+                    {settings.rate.toFixed(2)}x
+                  </span>
+                </label>
+                <input
+                  id="learn-speech-rate"
+                  type="range"
+                  min={0.5}
+                  max={1.3}
+                  step={0.05}
+                  value={settings.rate}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      rate: Number(e.target.value),
+                    })
+                  }
+                  aria-label="Lesegeschwindigkeit einstellen"
+                  className="w-32 sm:w-40 accent-teal-600 cursor-pointer"
+                />
+                {Math.abs(settings.rate - 1.0) > 0.01 && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ ...settings, rate: 1.0 })}
+                    className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 cursor-pointer"
+                  >
+                    1.0x
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 {hasCloudTts && (
                   <select
                     aria-label="Audio-Engine wählen"
@@ -531,7 +610,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         audioProvider: e.target.value as AppSettings['audioProvider'],
                       })
                     }
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
                   >
                     <option value="browser">Browser</option>
                     {hasGoogleTts && <option value="google">Google TTS</option>}
@@ -552,7 +631,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         },
                       })
                     }
-                    className="max-w-[230px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                    className="max-w-[230px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
                   >
                     {azureVoiceOptions.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -570,7 +649,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         gcGender: e.target.value as GoogleVoiceGender,
                       })
                     }
-                    className="max-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                    className="max-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
                   >
                     <option value="NEUTRAL">Stimme: Standard</option>
                     <option value="FEMALE">Stimme: Weiblich</option>
@@ -590,7 +669,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         },
                       })
                     }
-                    className="max-w-[240px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
+                    className="max-w-[240px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-2 focus:outline-teal-600"
                   >
                     {lessonBrowserVoices.length === 0 ? (
                       <option value="">Stimme: System-Standard</option>
@@ -608,15 +687,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 )}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={onToggleTranslation}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              {showTranslation ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              {showTranslation ? 'Deutsch ausblenden' : 'Deutsch einblenden'}
-            </button>
           </div>
 
           <p className="text-sm text-slate-600 dark:text-slate-400">

@@ -82,10 +82,17 @@ function escapeXml(text: string): string {
 class HybridAudioEngine {
   private cache = new Map<string, string>();
   private audioEl: HTMLAudioElement | null = null;
+  private activeStopResolver: (() => void) | null = null;
   public queueActive = false;
 
   get cacheSize() {
     return this.cache.size;
+  }
+
+  setLivePlaybackRate(rate: number) {
+    if (this.audioEl && this.audioEl.src) {
+      this.audioEl.playbackRate = rate || 1.0;
+    }
   }
 
   stop() {
@@ -94,8 +101,15 @@ class HybridAudioEngine {
       window.speechSynthesis.cancel();
     }
     if (this.audioEl) {
+      this.audioEl.onended = null;
+      this.audioEl.onerror = null;
       this.audioEl.pause();
       this.audioEl.currentTime = 0;
+    }
+    if (this.activeStopResolver) {
+      const resolvePending = this.activeStopResolver;
+      this.activeStopResolver = null;
+      resolvePending();
     }
   }
 
@@ -174,6 +188,14 @@ class HybridAudioEngine {
         return;
       }
       window.speechSynthesis.cancel();
+      const finish = () => {
+        if (this.activeStopResolver === finish) {
+          this.activeStopResolver = null;
+        }
+        resolve();
+      };
+      this.activeStopResolver = finish;
+
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = langCode;
       utter.rate = settings.rate || 1.0;
@@ -190,8 +212,8 @@ class HybridAudioEngine {
         matchingVoices.at(0);
       if (chosen) utter.voice = chosen;
 
-      utter.onend = () => resolve();
-      utter.onerror = () => resolve();
+      utter.onend = finish;
+      utter.onerror = finish;
       window.speechSynthesis.speak(utter);
     });
   }
@@ -201,11 +223,29 @@ class HybridAudioEngine {
       if (!this.audioEl) {
         this.audioEl = new Audio();
       }
+      const finishOk = () => {
+        if (this.activeStopResolver === finishOk) {
+          this.activeStopResolver = null;
+        }
+        resolve();
+      };
+      this.activeStopResolver = finishOk;
+
       this.audioEl.src = url;
       this.audioEl.playbackRate = rate || 1.0;
-      this.audioEl.onended = () => resolve();
-      this.audioEl.onerror = () => reject(new Error('Audio-Wiedergabe fehlgeschlagen'));
-      this.audioEl.play().catch(reject);
+      this.audioEl.onended = finishOk;
+      this.audioEl.onerror = () => {
+        if (this.activeStopResolver === finishOk) {
+          this.activeStopResolver = null;
+        }
+        reject(new Error('Audio-Wiedergabe fehlgeschlagen'));
+      };
+      this.audioEl.play().catch((err) => {
+        if (this.activeStopResolver === finishOk) {
+          this.activeStopResolver = null;
+        }
+        reject(err);
+      });
     });
   }
 

@@ -2,7 +2,7 @@
 
 **Eigenständige Sprachlern-Webapp & PWA für 11 Sprachen** – mit KI-gestützten Lektionen, interaktivem Wort-Kontextmenü samt Grammatik-Analyse (Deklination & Konjugation), hybrider Sprachausgabe, Spaced-Repetition-Karteikarten (SM-2), Lückentext-Trainern, Offline-Zahlen-Trainer sowie Spezial-Laboren für Polnisch und Swahili.
 
-> Aktuelle Version: **v1.11.0** (Build #13) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
+> Aktuelle Version: **v1.13.0** (Build #15) · Läuft vollständig im Browser (`localStorage`) – wahlweise direkt mit eigenen API-Keys oder abgesichert über einen eigenen Cloudflare-Worker-Proxy.
 
 ---
 
@@ -53,7 +53,7 @@
     - *Adverb:* Bildung aus dem Adjektiv, Steigerungsformen und klare Abgrenzung zum Adjektiv.
     - Jede Form und jeder Beispielsatz im Fenster ist per Klick direkt anhörbar.
   - **Web-Recherche & Weiterleitung:** Direktlinks zu **DeepL**, **dict.cc**, **Reverso Context** (mit übergebener Zielsprache), **Google Übersetzer**, **Wiktionary**, Web-Suche sowie einer frei konfigurierbaren eigenen Webapp-URL (`{word}`-Platzhalter).
-- **Lese- & Komfortfunktionen:** Ein-/ausblendbare deutsche Übersetzung, drei Schriftgrößen (*Normal*, *Groß*, *Sehr groß*) sowie **Satz-für-Satz- und Gesamt-Vorlesen** mit Pause/Fortsetzen.
+- **Lese- & Komfortfunktionen:** Ein-/ausblendbare deutsche Übersetzung, drei Schriftgrößen (*Normal*, *Groß*, *Sehr groß*), direkter **Geschwindigkeitsregler (`0.5x–1.3x`)**, **Satz-für-Satz- und Gesamt-Vorlesen** sowie **Dauerschleife (`∞`)** zum endlosen Wiederholen des Textes.
 
 ### 2. Hybride Sprachausgabe (TTS)
 - **Browser-Stimmen (`Web Speech API`):** Kostenlos und offline nutzbar, mit schneller Stimmenwahl direkt in der Lektion.
@@ -70,7 +70,7 @@
 
 ### 4. Spezial-Labore & Archiv
 - **Polnisch-Labor:** Übersicht der 7 polnischen Fälle (*Mianownik* bis *Wołacz*), Auslöser/Präpositionen, Aspektpaare (*Dokonany / Niedokonany*) und interaktive Kasus-Drills.
-- **Swahili-Labor:** Nominalklassen-Referenz (`M-/WA-`, `M-/MI-`, `JI-/MA-`, `KI-/VI-`, `N-/N-`, `U-/N-`, `PA-/KU-/MU-`), Verben mit Zeitmarkern (`-na-`, `-li-`, `-ta-`) und Verneinung.
+- **Swahili-Labor:** Nominalklassen-Referenz (`M-/WA-`, `M-/MI-`, `JI-/MA-`, `KI-/VI-`, `N-/N-`, `U-/N-`, `PA-/KU-/MU-`), Spickzettel zu Personen-Vorsilben & Besitz, interaktiver Satz-Grundbaukasten, Verben mit Zeitmarkern (`-na-`, `-li-`, `-ta-`), Verneinung sowie eigenes Notizfeld.
 - **Lektions-Archiv & Kosten-Tracking:** Lokale Speicherung generierter Lektionen sowie Übersicht über verbrauchte Gemini-Tokens und geschätzte API-Kosten.
 
 ---
