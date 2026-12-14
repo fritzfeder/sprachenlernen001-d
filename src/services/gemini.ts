@@ -2,8 +2,10 @@ import { parseLangEntry } from '../data/languages';
 import type {
   AppSettings,
   ConnectionState,
+  InflectionKind,
   Lesson,
   VerbConjugator,
+  WordInflectionResult,
   WordLookupResult,
 } from '../types';
 
@@ -326,6 +328,73 @@ Schema:
   "grammarNote": "Kurzer Grammatikhinweis (z. B. Fall/Zeit/Aspekt)"
 }`;
   return callGeminiJson<WordLookupResult>(settings, liveModels, prompt, sys);
+}
+
+export async function analyzeWordInflectionWithGemini(
+  settings: AppSettings,
+  liveModels: string[],
+  params: {
+    word: string;
+    sentence: string;
+    langEntry: string;
+    kind: InflectionKind;
+  }
+) {
+  const { name: langName, code: langCode } = parseLangEntry(params.langEntry);
+  const sys =
+    'Du bist ein präziser Grammatik- und Sprachlehrer. Gib ausschließlich valides JSON ohne Markdown-Codeblöcke zurück. Alle Erklärungen, Spaltenüberschriften und Übersetzungen sind auf Deutsch, alle Wortformen und Beispielsätze authentisch in der Zielsprache.';
+
+  const modeInstruction =
+    params.kind === 'noun'
+      ? 'Behandle das Wort als NOMEN / SUBSTANTIV (Grundform ermitteln): Dekliniere es in allen Fällen der Sprache – jeweils in der männlichen Form (falls zutreffend bzw. maskulines Gegenstück), der weiblichen Form (falls zutreffend bzw. feminines Gegenstück) und in der Mehrzahl (Plural). Nenne Lautwechsel und Deklinationsbesonderheiten.'
+      : params.kind === 'verb'
+      ? 'Behandle das Wort als VERB (Infinitiv ermitteln): Konjugiere das Verb (inklusive vollendetem und unvollendetem Aspektpartner, sofern in der Sprache vorhanden) in Gegenwart, Vergangenheit (getrennt nach männlich und weiblich, sofern in der Sprache unterschieden) und Zukunft. Erstelle dafür übersichtliche Tabellen mit allen Personen sowie wichtige Besonderheiten (Lautwechsel, Stammänderungen, Rektion).'
+      : params.kind === 'adjective'
+      ? 'Behandle das Wort als ADJEKTIV (Grundform ermitteln): Dekliniere das Adjektiv in allen 7 Fällen (bzw. allen Fällen/Formen der Sprache) – jeweils für männlich, weiblich, sächlich und Mehrzahl – und gib unbedingt die Steigerungsformen (Positiv, Komparativ, Superlativ) sowie Lautwechsel und Besonderheiten an.'
+      : `Bestimme anhand des Satzes selbst, ob "${params.word}" ein NOMEN, VERB oder ADJEKTIV (oder eine sonstige Wortart) ist, und wende exakt die passende Regel an:
+- Falls NOMEN: Dekliniere in allen Fällen der Sprache (z. B. im Polnischen alle 7 Fälle) – jeweils männliche Form, weibliche Form (sofern vorhanden/Gegenstück) und Mehrzahl, inkl. Lautwechsel und Besonderheiten.
+- Falls VERB: Konjugiere (inkl. vollendetem/unvollendetem Partner, sofern in der Sprache vorhanden) in Gegenwart, Vergangenheit (inkl. männlich/weiblich, sofern unterschieden) und Zukunft als Tabellen mit allen Personen plus Besonderheiten.
+- Falls ADJEKTIV: Dekliniere in allen 7 Fällen (bzw. allen Fällen der Sprache) für männlich, weiblich, sächlich und Mehrzahl plus alle Steigerungsformen (Positiv, Komparativ, Superlativ) und Besonderheiten.
+- Falls sonstige Wortart (z. B. Pronomen/Präposition/Adverb): Erstelle eine hilfreiche Übersichtstabelle zu Gebrauch/Fällen und Besonderheiten.`;
+
+  const prompt = `Analysiere das Wort "${params.word}" in der Sprache ${langName} (${langCode}).
+Kontextsatz: "${params.sentence}"
+
+Aufgabe:
+${modeInstruction}
+
+Gib exakt dieses JSON-Schema zurück:
+{
+  "word": "${params.word}",
+  "baseForm": "Grundform / Infinitiv / Nominativ Singular",
+  "detectedKind": "noun | verb | adjective | other",
+  "partOfSpeechLabel": "z. B. Nomen (Maskulinum) oder Verb (imperfektiv) oder Adjektiv",
+  "translation": "Treffende deutsche Übersetzung",
+  "aspectOrComparison": "Bei Verben: Aspektpartner (z. B. unvollendet / vollendet) · Bei Adjektiven: Steigerungsformen (Positiv – Komparativ – Superlativ) · Bei Nomen: Genus/Stamm-Hinweis oder leer",
+  "tables": [
+    {
+      "title": "Tabellentitel (z. B. Deklination in allen Fällen oder Gegenwart / Vergangenheit / Zukunft)",
+      "columns": ["Spalte 1", "Spalte 2", "..."],
+      "rows": [
+        ["Wert 1", "Wert 2", "..."]
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "target": "Authentischer Beispielsatz in der Zielsprache",
+      "de": "Deutsche Übersetzung",
+      "note": "Kurzer Hinweis zu Fall/Zeit/Steigerung im Beispiel"
+    }
+  ],
+  "peculiarities": [
+    "Wichtige Grammatik-Besonderheit oder Lautwechsel 1",
+    "Wichtige Grammatik-Besonderheit oder Lautwechsel 2"
+  ]
+}
+Achte darauf, dass jede Zeile in "rows" exakt so viele Elemente hat wie "columns", und liefere mindestens 3 Beispielsätze.`;
+
+  return callGeminiJson<WordInflectionResult>(settings, liveModels, prompt, sys);
 }
 
 export async function testAllConnections(settings: AppSettings): Promise<{

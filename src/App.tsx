@@ -19,6 +19,7 @@ import { SwahiliLabView } from './components/SwahiliLabView';
 import { DEMO_LESSON, parseLangEntry } from './data/languages';
 import { audioEngine, filterBrowserVoicesForLang } from './services/audio';
 import {
+  analyzeWordInflectionWithGemini,
   conjugateVerbWithGemini,
   fetchAvailableGeminiModels,
   generateLessonWithGemini,
@@ -43,6 +44,7 @@ import type {
   ConnectionState,
   CostStats,
   FontScale,
+  InflectionKind,
   Lesson,
   Sm2Rating,
   VocabCard,
@@ -295,6 +297,25 @@ export default function App() {
       showToast(err instanceof Error ? err.message : 'Wörterbuch-Abruf fehlgeschlagen.');
       return null;
     }
+  };
+
+  const handleAnalyzeWordInflection = async (
+    word: string,
+    sentence: string,
+    kind: InflectionKind
+  ) => {
+    const { parsed, usedModel, usage } = await analyzeWordInflectionWithGemini(
+      settings,
+      liveModels,
+      {
+        word,
+        sentence,
+        langEntry: lesson.langEntry,
+        kind,
+      }
+    );
+    recordUsage(usedModel, usage);
+    return parsed;
   };
 
   const handleSpeakText = async (
@@ -561,6 +582,7 @@ export default function App() {
             onConjugateCustomVerb={handleConjugateCustomVerb}
             isConjugating={isConjugating}
             onLookupWord={handleLookupWord}
+            onAnalyzeInflection={handleAnalyzeWordInflection}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             allVoices={allVoices}

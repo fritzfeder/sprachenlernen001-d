@@ -179,6 +179,32 @@ export interface WordLookupResult {
   grammarNote: string;
 }
 
+export type InflectionKind = 'auto' | 'noun' | 'verb' | 'adjective';
+
+export interface WordInflectionTable {
+  title: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface WordInflectionExample {
+  target: string;
+  de: string;
+  note?: string;
+}
+
+export interface WordInflectionResult {
+  word: string;
+  baseForm: string;
+  detectedKind: 'noun' | 'verb' | 'adjective' | 'other';
+  partOfSpeechLabel: string;
+  translation: string;
+  aspectOrComparison?: string;
+  tables: WordInflectionTable[];
+  examples: WordInflectionExample[];
+  peculiarities: string[];
+}
+
 export interface NumberTrainerResult {
   de: string;
   target: string;

@@ -11,6 +11,13 @@ export interface VersionEntry {
  */
 export const APP_CHANGELOG: VersionEntry[] = [
   {
+    build: 11,
+    version: '1.10.0',
+    date: '2026-12-14',
+    summary:
+      'Neues Grammatik-Fenster „Deklination / Konjugation“ direkt neben DeepL und dict.cc im Wort-Kontextmenü (inkl. Fälle, Geschlecht/Plural, Aspektpartner, Steigerung, Lautwechsel und Beispielsätzen mit Vorlesen).',
+  },
+  {
     build: 10,
     version: '1.9.0',
     date: '2026-12-13',

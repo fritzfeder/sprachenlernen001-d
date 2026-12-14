@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   BookmarkPlus,
@@ -14,6 +14,7 @@ import {
   Share2,
   Sparkles,
   Square,
+  Table2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -30,8 +31,10 @@ import { buildWordResearchLinks } from '../services/wordLinks';
 import type {
   AppSettings,
   GoogleVoiceGender,
+  InflectionKind,
   Lesson,
   TenseKey,
+  WordInflectionResult,
   WordLookupResult,
 } from '../types';
 
@@ -64,6 +67,11 @@ interface LearnViewProps {
   onConjugateCustomVerb: (verb: string) => Promise<void>;
   isConjugating: boolean;
   onLookupWord: (word: string, sentence: string) => Promise<WordLookupResult | null>;
+  onAnalyzeInflection: (
+    word: string,
+    sentence: string,
+    kind: InflectionKind
+  ) => Promise<WordInflectionResult>;
   settings: AppSettings;
   onUpdateSettings: (next: AppSettings) => void;
   allVoices: SpeechSynthesisVoice[];
@@ -99,6 +107,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onConjugateCustomVerb,
   isConjugating,
   onLookupWord,
+  onAnalyzeInflection,
   settings,
   onUpdateSettings,
   allVoices,
@@ -121,6 +130,37 @@ export const LearnView: React.FC<LearnViewProps> = ({
     loadingAi?: boolean;
     manualDe: string;
   } | null>(null);
+
+  // Dedicated Flexion (Declension / Conjugation) Modal state + cache
+  const [inflectionCache, setInflectionCache] = useState<Record<string, WordInflectionResult>>({});
+  const [inflectionModal, setInflectionModal] = useState<{
+    open: boolean;
+    word: string;
+    sentence: string;
+    kind: InflectionKind;
+    loading: boolean;
+    error: string | null;
+    result: WordInflectionResult | null;
+  }>({
+    open: false,
+    word: '',
+    sentence: '',
+    kind: 'auto',
+    loading: false,
+    error: null,
+    result: null,
+  });
+
+  useEffect(() => {
+    if (!inflectionModal.open) return undefined;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setInflectionModal((prev) => ({ ...prev, open: false }));
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [inflectionModal.open]);
 
   const { name: selectedLangName, code: selectedLangCode } = parseLangEntry(langEntry);
   const langTheme = LANGUAGE_META[selectedLangCode] || LANGUAGE_META['pl-PL'];
@@ -201,6 +241,57 @@ export const LearnView: React.FC<LearnViewProps> = ({
       }
     }
     await handleCopyWord(word);
+  };
+
+  const openInflectionModal = async (
+    word: string,
+    sentence: string,
+    kind: InflectionKind = 'auto'
+  ) => {
+    const cacheKey = `${lessonLangCode}|${word.toLowerCase()}|${kind}`;
+    const cached = inflectionCache[cacheKey];
+    if (cached) {
+      setInflectionModal({
+        open: true,
+        word,
+        sentence,
+        kind,
+        loading: false,
+        error: null,
+        result: cached,
+      });
+      return;
+    }
+
+    setInflectionModal({
+      open: true,
+      word,
+      sentence,
+      kind,
+      loading: true,
+      error: null,
+      result: null,
+    });
+
+    try {
+      const res = await onAnalyzeInflection(word, sentence, kind);
+      setInflectionCache((prev) => ({ ...prev, [cacheKey]: res }));
+      setInflectionModal((prev) =>
+        prev.open && prev.word === word && prev.kind === kind
+          ? { ...prev, loading: false, error: null, result: res }
+          : prev
+      );
+    } catch (err) {
+      setInflectionModal((prev) =>
+        prev.open && prev.word === word && prev.kind === kind
+          ? {
+              ...prev,
+              loading: false,
+              error: err instanceof Error ? err.message : 'Grammatik-Analyse fehlgeschlagen.',
+            }
+          : prev
+      );
+    }
   };
 
   const verbRows = lesson.verbConjugator?.[activeTense] || [];
@@ -756,21 +847,60 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             lessonLangName,
                             settings.customWordUrl
                           ).map((link) => (
-                            <a
-                              key={link.id}
-                              href={link.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-                                link.isCustom
-                                  ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
-                                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300'
-                              }`}
-                            >
-                              {link.label}
-                              <ExternalLink className="w-3.5 h-3.5 opacity-75" />
-                            </a>
+                            <React.Fragment key={link.id}>
+                              <a
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                                  link.isCustom
+                                    ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+                                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300'
+                                }`}
+                              >
+                                {link.label}
+                                <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                              </a>
+                              {link.id === 'dictcc' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void openInflectionModal(
+                                      selectedWord.cleanWord,
+                                      selectedWord.sentenceText,
+                                      'auto'
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-3 py-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-200 transition-colors cursor-pointer"
+                                >
+                                  <Table2 className="w-3.5 h-3.5" />
+                                  Deklination / Konjugation
+                                </button>
+                              )}
+                            </React.Fragment>
                           ))}
+                          {/* Fallback for languages without dict.cc (e.g. Arabic, Chinese, Swahili) */}
+                          {!buildWordResearchLinks(
+                            selectedWord.cleanWord,
+                            lessonLangCode,
+                            lessonLangName,
+                            settings.customWordUrl
+                          ).some((l) => l.id === 'dictcc') && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void openInflectionModal(
+                                  selectedWord.cleanWord,
+                                  selectedWord.sentenceText,
+                                  'auto'
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-3 py-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-200 transition-colors cursor-pointer"
+                            >
+                              <Table2 className="w-3.5 h-3.5" />
+                              Deklination / Konjugation
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1076,6 +1206,270 @@ export const LearnView: React.FC<LearnViewProps> = ({
           )}
         </section>
       </div>
+
+      {/* Dedicated Declension & Conjugation Modal Window */}
+      {inflectionModal.open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Grammatik-Analyse für ${inflectionModal.word}`}
+          onClick={() => setInflectionModal((prev) => ({ ...prev, open: false }))}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3 sm:p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl max-h-[90dvh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+          >
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Table2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                    {inflectionModal.result?.baseForm || inflectionModal.word}
+                  </h3>
+                  {inflectionModal.result?.baseForm &&
+                    inflectionModal.result.baseForm.toLowerCase() !==
+                      inflectionModal.word.toLowerCase() && (
+                      <span className="text-sm text-slate-500 dark:text-slate-400">
+                        (im Text: „{inflectionModal.word}“)
+                      </span>
+                    )}
+                  {inflectionModal.result?.partOfSpeechLabel && (
+                    <span className="rounded-lg bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 px-2.5 py-0.5 text-xs font-semibold">
+                      {inflectionModal.result.partOfSpeechLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {lessonLangName}
+                  {inflectionModal.result?.translation
+                    ? ` · Bedeutung: ${inflectionModal.result.translation}`
+                    : ''}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onSpeakText(
+                      inflectionModal.result?.baseForm || inflectionModal.word,
+                      lessonLangCode
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Vorlesen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInflectionModal((prev) => ({ ...prev, open: false }))}
+                  aria-label="Grammatik-Fenster schließen"
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Word-Kind Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Wortart-Analyse:
+              </span>
+              <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                {(
+                  [
+                    ['auto', 'Auto-Erkennung'],
+                    ['noun', 'Nomen (Fälle & Plural)'],
+                    ['verb', 'Verb (Zeiten & Aspekt)'],
+                    ['adjective', 'Adjektiv (7 Fälle & Steigerung)'],
+                  ] as Array<[InflectionKind, string]>
+                ).map(([kindKey, label]) => {
+                  const active = inflectionModal.kind === kindKey;
+                  return (
+                    <button
+                      key={kindKey}
+                      type="button"
+                      disabled={inflectionModal.loading}
+                      onClick={() =>
+                        void openInflectionModal(
+                          inflectionModal.word,
+                          inflectionModal.sentence,
+                          kindKey
+                        )
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/60'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {inflectionModal.loading && (
+                <div className="py-12 text-center space-y-2">
+                  <Sparkles className="w-7 h-7 text-indigo-600 dark:text-indigo-400 mx-auto animate-pulse" />
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Erstelle Deklinations-/Konjugationstabelle für „{inflectionModal.word}“...
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Inklusive Fällen, Geschlecht/Mehrzahl, Beispielsätzen und Lautwechseln
+                  </p>
+                </div>
+              )}
+
+              {!inflectionModal.loading && inflectionModal.error && (
+                <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200 space-y-2">
+                  <div className="font-bold">Analyse konnte nicht geladen werden</div>
+                  <div>{inflectionModal.error}</div>
+                </div>
+              )}
+
+              {!inflectionModal.loading && inflectionModal.result && (
+                <>
+                  {inflectionModal.result.aspectOrComparison && (
+                    <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 text-sm text-indigo-950 dark:text-indigo-200">
+                      <span className="font-bold mr-1.5">
+                        {inflectionModal.result.detectedKind === 'verb'
+                          ? 'Aspektpartner / Verbinfo:'
+                          : inflectionModal.result.detectedKind === 'adjective'
+                          ? 'Steigerungsformen:'
+                          : 'Grammatik-Info:'}
+                      </span>
+                      <span>{inflectionModal.result.aspectOrComparison}</span>
+                    </div>
+                  )}
+
+                  {/* Inflection Tables */}
+                  <div className="space-y-4">
+                    {(inflectionModal.result.tables || []).map((tbl, tIdx) => (
+                      <div key={tIdx} className="space-y-2">
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tbl.title}
+                        </h4>
+                        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                          <table className="w-full text-left text-sm">
+                            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
+                              <tr>
+                                {(tbl.columns || []).map((col, cIdx) => (
+                                  <th key={cIdx} className="py-2.5 px-3 font-semibold whitespace-nowrap">
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                              {(tbl.rows || []).map((row, rIdx) => (
+                                <tr
+                                  key={rIdx}
+                                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                                >
+                                  {row.map((cell, cellIdx) => {
+                                    const isFirstCol = cellIdx === 0;
+                                    return (
+                                      <td
+                                        key={cellIdx}
+                                        onClick={
+                                          !isFirstCol && cell && cell !== '—' && cell !== '-'
+                                            ? () => void onSpeakText(cell, lessonLangCode)
+                                            : undefined
+                                        }
+                                        className={`py-2.5 px-3 ${
+                                          isFirstCol
+                                            ? 'font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap'
+                                            : 'font-medium text-slate-900 dark:text-slate-100 hover:text-teal-700 dark:hover:text-teal-300 cursor-pointer'
+                                        }`}
+                                      >
+                                        {cell}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Examples */}
+                  {inflectionModal.result.examples?.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Beispielsätze (Antippen zum Anhören)
+                      </h4>
+                      <div className="space-y-2">
+                        {inflectionModal.result.examples.map((ex, eIdx) => (
+                          <div
+                            key={eIdx}
+                            onClick={() => void onSpeakText(ex.target, lessonLangCode)}
+                            className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 hover:border-teal-400 cursor-pointer transition-colors"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                {ex.target}
+                              </div>
+                              <div className="text-xs text-slate-600 dark:text-slate-300">
+                                {ex.de}
+                                {ex.note ? (
+                                  <span className="text-slate-500 dark:text-slate-400">
+                                    {' '}
+                                    · {ex.note}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Peculiarities & Sound Changes */}
+                  {inflectionModal.result.peculiarities?.length > 0 && (
+                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 p-4 space-y-1.5">
+                      <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                        Besonderheiten &amp; Lautwechsel
+                      </h4>
+                      <ul className="list-disc pl-5 text-sm text-amber-950 dark:text-amber-100 space-y-1">
+                        {inflectionModal.result.peculiarities.map((p, pIdx) => (
+                          <li key={pIdx}>{p}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Tipp: Einzelne Tabellen-Formen und Beispielsätze sind zum Vorlesen anklickbar.
+              </span>
+              <button
+                type="button"
+                onClick={() => setInflectionModal((prev) => ({ ...prev, open: false }))}
+                className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Fenster schließen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
