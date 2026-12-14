@@ -87,8 +87,8 @@ Voraussetzung: **Node.js 20+** (empfohlen Node 22).
 
 ```bash
 # 1. Repository klonen
-git clone https://github.com/<DEIN-USER>/<DEIN-REPO>.git
-cd <DEIN-REPO>
+git clone https://github.com/fritzfeder/polyglot-studio-pro.git
+cd polyglot-studio-pro
 
 # 2. Abhängigkeiten installieren
 npm install
